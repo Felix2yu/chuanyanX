@@ -24,7 +24,9 @@ struct AboutView: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(20)
-        .frame(width: 380, height: 210)
+        // Taller than the two-credit layout this view started with: the credits now name the
+        // upstream author, the ntfyx author and the ntfy author, which wraps at this width.
+        .frame(width: 380, height: 240)
         .textSelection(.enabled)
         // The scene's own `Window(_:)` title is fixed when the app launches, so this view-level
         // title is what lets 设置 → 界面语言 repaint the title bar immediately.
