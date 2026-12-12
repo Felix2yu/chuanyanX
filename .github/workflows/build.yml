@@ -1,0 +1,77 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Xcode 27 image (macOS 27, Swift 6.4 — the toolchain the sources are developed
+    # against; 6.3 rejects some 6.4 syntax and has its own type-checker crash).
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build -c release
+
+      # Every UI string is a Chinese-keyed lookup; this catches keys with no English value,
+      # translations that lost a format specifier, and call sites hiding a key behind an
+      # expression. LocalizationTests covers the same ground from inside `swift test`.
+      - name: Check translation catalog
+        run: python3 tools/l10n_catalog.py check
+
+      # Bundled before the tests so a run with a failing test still leaves a runnable .app
+      # to try out. build-app.sh's own `swift build -c release` is a no-op here.
+      - name: Build app bundle
+        run: |
+          chmod +x build-app.sh
+          ./build-app.sh
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: chuanyanX-app
+          # A glob rather than the literal directory, so the zip keeps the chuanyanX.app folder
+          # instead of dropping its Contents/ straight at the artifact root.
+          path: .build/release/*.app
+          if-no-files-found: error
+
+      - name: Run tests
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test-output.txt
+
+      - name: Test Summary
+        if: always()
+        run: |
+          total=$(grep -oE "Executed [0-9]+ tests" test-output.txt 2>/dev/null | tail -1 | grep -oE "[0-9]+" || true)
+          failures=$(grep -oE "with [0-9]+ failure" test-output.txt 2>/dev/null | tail -1 | grep -oE "[0-9]+" || true)
+          {
+            echo "### Tests"
+            echo ""
+            echo "| Executed | Failures | Toolchain |"
+            echo "| --- | --- | --- |"
+            echo "| ${total:-not reported} | ${failures:-not reported} | $(swift --version 2>&1 | head -1) |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f test-output.txt ]; then
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -5 test-output.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: chuanyanX
+          path: .build/release/chuanyanX

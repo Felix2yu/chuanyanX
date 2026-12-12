@@ -1,0 +1,62 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode
+xcuserdata/
+*.xcworkspace
+*.xcodeproj
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Development
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+.claude/
+.trae/
+
+# Build artifacts
+*.o
+*.lo
+*.la
+*.a
+*.dylib
+*.so
+
+# Logs
+*.log
+
+# Configuration (for testing)
+config.yml
+test-config.yml
+
+# Other
+BUILD_SUMMARY.md
+PROJECT_OVERVIEW.md
+.clinerules/
+.gemini/
+.kilocode/
+.kilocodemodes
+ntfy-mac.code-workspace
+.roo/
+.workbuddy/
+_bmad/
+_bmad-output/
+DerivedData/
+
+# spec-gen analysis artifacts
+.spec-gen/
+
+# openlore analysis artifacts
+.openlore/
+
+# architecture audit artifacts
+chuanyanX-architecture-audit/
+.trae-html-share-packages/
