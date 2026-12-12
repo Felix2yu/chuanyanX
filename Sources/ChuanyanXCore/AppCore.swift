@@ -4,7 +4,7 @@ import AppKit
 
 /// App constants
 public enum AppConstants {
-    public static let bundleIdentifier = "im.yufei.chuanyanx"
+    public static let bundleIdentifier = "im.yufei.chuanyan"
 
     /// The identifier of the app this one was forked from (ntfyx). Its preference domain is
     /// carried over once, by `AppSettings.migrateLegacyPreferences()` — minus the iCloud keys,

@@ -17,7 +17,7 @@ actor LocalNotificationServer {
     nonisolated let port: UInt16
     nonisolated let token: String
     nonisolated private let maxBodySize = 4096
-    nonisolated private let queue = DispatchQueue(label: "com.chuanyanx.local-server")
+    nonisolated private let queue = DispatchQueue(label: "com.chuanyan.local-server")
 
     /// Accepted connections and the Swift tasks driving their request state machines.
     /// `stop()` cancels and awaits every one of them: when the test suite (or a config

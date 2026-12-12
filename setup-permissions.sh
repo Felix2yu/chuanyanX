@@ -12,7 +12,7 @@ if [ ! -d ".build/release/chuanyanX.app" ]; then
 fi
 
 echo "1. Resetting any previous permission state..."
-tccutil reset UserNotifications im.yufei.chuanyanx 2>/dev/null || true
+tccutil reset UserNotifications im.yufei.chuanyan 2>/dev/null || true
 
 echo "2. Opening the app to trigger permission request..."
 echo ""

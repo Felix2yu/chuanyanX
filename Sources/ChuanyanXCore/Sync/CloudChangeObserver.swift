@@ -30,7 +30,7 @@ public final class CloudChangeObserver: @unchecked Sendable {
     nonisolated let changes: AsyncStream<CloudChange>
     private let continuation: AsyncStream<CloudChange>.Continuation
 
-    private let queue = DispatchQueue(label: "com.chuanyanx.cloud-change-observer")
+    private let queue = DispatchQueue(label: "com.chuanyan.cloud-change-observer")
     private let isICloud: Bool
     private let debounceInterval: TimeInterval
     private let conflictURLs: @Sendable () -> [URL]
@@ -209,7 +209,7 @@ final class MetadataQueryCloudSource: NSObject, CloudChangeObserver.Source, @unc
     private let readiness: @Sendable (URL) -> CloudFileReadiness
     private let startDownload: @Sendable (URL) -> Void
 
-    private let queue = DispatchQueue(label: "com.chuanyanx.metadata-query-source")
+    private let queue = DispatchQueue(label: "com.chuanyan.metadata-query-source")
     private var query: MetadataQuerying?
     private var observerTokens: [NSObjectProtocol] = []
     private var onEvent: (@Sendable () -> Void)?
@@ -341,7 +341,7 @@ final class DispatchSourceCloudSource: CloudChangeObserver.Source, @unchecked Se
     private let makeSource: @Sendable (CInt) -> FileSystemEventSourcing?
     private let openDirectory: @Sendable (String) -> CInt
 
-    private let queue = DispatchQueue(label: "com.chuanyanx.dispatch-source-cloud")
+    private let queue = DispatchQueue(label: "com.chuanyan.dispatch-source-cloud")
     private var source: FileSystemEventSourcing?
     private var fileDescriptor: CInt = -1
     private var onEvent: (@Sendable () -> Void)?

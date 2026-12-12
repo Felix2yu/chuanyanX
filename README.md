@@ -83,7 +83,7 @@ sudo cp -r .build/release/chuanyanX.app /Applications/
 
 然后重新启动服务。
 
-> 传言与 `ntfyx` 使用**各自的** bundle id（`im.yufei.chuanyanx`）和数据目录：配置在
+> 传言与 `ntfyx` 使用**各自的** bundle id（`im.yufei.chuanyan`）和数据目录：配置在
 > `~/.config/chuanyanX/config.yml`，日志与历史库分别在 `~/Library/Logs/chuanyanX`、
 > `~/Library/Application Support/chuanyanX`，iCloud 同步文件夹是 `chuanyanX`。两者可以同时装、
 > 互不覆盖。从 `ntfyx` 迁过来时，正文字号、侧栏宽度、窗口布局与各服务器的重连水位会在首次启动搬一次；
@@ -556,7 +556,7 @@ ntfy 支持在 `Tags` 字段中使用 [emoji 短代码](https://docs.ntfy.sh/emo
 
 ## 故障排查
 
-- **日志**：`~/Library/Logs/chuanyanX/chuanyanX.log`（也可在 Console.app 中按子系统 `im.yufei.chuanyanx` 查看统一日志）
+- **日志**：`~/Library/Logs/chuanyanX/chuanyanX.log`（也可在 Console.app 中按子系统 `im.yufei.chuanyan` 查看统一日志）
 - **测试通知**：`chuanyanX test-notify --topic test`
 - **连接问题**：核对服务器地址和令牌。
 - **脚本未执行**：确认脚本有执行权限（`chmod +x`）。

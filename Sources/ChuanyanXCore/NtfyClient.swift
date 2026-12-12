@@ -266,7 +266,7 @@ actor NtfyClient {
         // that drains `inbound`.
         let delegateQueue = OperationQueue()
         delegateQueue.maxConcurrentOperationCount = 1
-        delegateQueue.name = "com.chuanyanx.urlsession"
+        delegateQueue.name = "com.chuanyan.urlsession"
         session = URLSession(
             configuration: config, delegate: transport, delegateQueue: delegateQueue
         )
