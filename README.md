@@ -51,47 +51,57 @@
 
 ## 安装
 
-### 下载预构建版本
+### 一键安装（推荐）
 
-从 [Releases](https://github.com/Felix2yu/chuanyanX/releases) 取 `chuanyanX-<版本>.tar.gz`：
+`install.sh` 会自动识别来源并完成安装：安装到 `/Applications/`、移除旧版（移入废纸篓）、去隔离属性、建立命令行软链。
+
+**从预构建包**（包内已附带脚本）：
 
 ```bash
 tar -xzf chuanyanX-<版本>.tar.gz
-sudo cp -r chuanyanX.app /Applications/
+cd <解压目录>
+./install.sh
 ```
 
-应用只做 ad-hoc 签名、没有公证，首次打开若被 Gatekeeper 拦下，用右键 → 打开，或先执行 `xattr -dr com.apple.quarantine /Applications/chuanyanX.app`。
-
-### 从源码构建
+**从源码**：
 
 ```bash
-# 克隆仓库
 git clone https://github.com/Felix2yu/chuanyanX.git
 cd chuanyanX
+./install.sh          # 自动构建并安装
+```
 
-# 构建 app bundle
-./build-app.sh
+也可以显式指定来源：`./install.sh /path/to/chuanyanX.app` 或 `./install.sh /path/to/chuanyanX-<版本>.tar.gz`。加 `--dry-run` 可预览全部操作而不实际写入。
 
-# 安装
-sudo cp -r .build/release/chuanyanX.app /Applications/
+**注意**：源码构建需要完整版 Xcode（仅 Command Line Tools 不够），SwiftUI 的宏插件不在 Command Line Tools 里。
 
-# 让命令行工具可用（可选）
+### 手动安装
+
+若不使用一键脚本，可手动操作：
+
+```bash
+# 从 Releases 下载 chuanyanX-<版本>.tar.gz 后
+tar -xzf chuanyanX-<版本>.tar.gz
+sudo cp -r chuanyanX.app /Applications/
+
+# 命令行工具（可选）
 sudo ln -sf /Applications/chuanyanX.app/Contents/MacOS/chuanyanxctl /usr/local/bin/chuanyanxctl
 sudo ln -sf /Applications/chuanyanX.app/Contents/MacOS/chuanyanX /usr/local/bin/chuanyanX
 ```
 
-**注意**：构建需要完整版 Xcode（仅 Command Line Tools 不够），SwiftUI 的宏插件不在 Command Line Tools 里。
+应用只做 ad-hoc 签名、没有公证，首次打开若被 Gatekeeper 拦下，用右键 → 打开，或先执行 `xattr -dr com.apple.quarantine /Applications/chuanyanX.app`。
 
 ### 更新
+
+源码用户拉取后直接重跑脚本（自动构建、安装并保留配置）：
 
 ```bash
 cd chuanyanX
 git pull
-./build-app.sh
-sudo cp -r .build/release/chuanyanX.app /Applications/
+./install.sh
 ```
 
-然后重新启动服务。
+预构建包用户下载新版本后，解压并运行包内 `./install.sh` 即可。然后重新启动服务。
 
 > 传言与 `ntfyx` 使用**各自的** bundle id（`im.yufei.chuanyan`）和数据目录：配置在
 > `~/.config/chuanyanX/config.yml`，日志与历史库分别在 `~/Library/Logs/chuanyanX`、
