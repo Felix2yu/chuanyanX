@@ -36,7 +36,7 @@ struct AboutView: View {
     /// Assembled per evaluation so a language switch rewrites the credits without a relaunch.
     private var bodyText: AttributedString {
         let markdown = [
-            L("ntfy.sh 的原生 macOS 客户端"),
+            L("基于 ntfy 协议的原生 macOS 客户端"),
             "",
             LF("作者：%@", "[Felix2yu](https://github.com/Felix2yu)"),
             "[chuanyanX on GitHub](https://github.com/Felix2yu/chuanyanX)",

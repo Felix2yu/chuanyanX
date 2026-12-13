@@ -104,7 +104,7 @@ struct SettingsView: View {
             .buttonStyle(.borderless)
         } header: {
             HStack {
-                Text(L("ntfy 服务器"))
+                Text(L("传言服务器"))
                 if viewModel.hasUnsavedChanges {
                     Circle()
                         .fill(.orange)
@@ -123,7 +123,7 @@ struct SettingsView: View {
                 get: { syncService.isEnabled },
                 set: { syncService.setEnabled($0) }
             ))
-            .help(L("在各台 Mac 之间同步服务器与主题配置。消息不经 iCloud，仍直接从 ntfy 服务器获取。"))
+            .help(L("在各台 Mac 之间同步服务器与主题配置。消息不经 iCloud，仍直接从服务器获取。"))
 
             if syncService.isEnabled {
                 LabeledContent(L("同步文件夹")) {

@@ -59,7 +59,7 @@ struct SendTestNotificationIntent: AppIntent {
 
     @Parameter(
         title: LocalizedStringResource(stringLiteral: L10n.text("主题")),
-        description: LocalizedStringResource(stringLiteral: L10n.text("测试通知中显示的 ntfy 主题名称")),
+        description: LocalizedStringResource(stringLiteral: L10n.text("测试通知中显示的主题名称")),
         requestValueDialog: IntentDialog(stringLiteral: L10n.text("要发送哪个主题的测试通知？"))
     )
     var topic: String

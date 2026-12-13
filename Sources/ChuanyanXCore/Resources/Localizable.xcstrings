@@ -261,26 +261,6 @@
         }
       }
     },
-    "ntfy 服务器": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ntfy servers"
-          }
-        }
-      }
-    },
-    "ntfy.sh 的原生 macOS 客户端": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A native macOS client for ntfy.sh"
-          }
-        }
-      }
-    },
     "yyyy年M月d日": {
       "localizations": {
         "en": {
@@ -607,6 +587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chuanyan - Notification Permission"
+          }
+        }
+      }
+    },
+    "传言服务器": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuanyan servers"
           }
         }
       }
@@ -1121,12 +1111,12 @@
         }
       }
     },
-    "在各台 Mac 之间同步服务器与主题配置。消息不经 iCloud，仍直接从 ntfy 服务器获取。": {
+    "在各台 Mac 之间同步服务器与主题配置。消息不经 iCloud，仍直接从服务器获取。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Syncs server and topic configuration across your Macs. Messages don't travel through iCloud; they are still fetched straight from the ntfy server."
+            "value": "Syncs server and topic configuration across your Macs. Messages don't travel through iCloud; they are still fetched straight from the server."
           }
         }
       }
@@ -1177,6 +1167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open-sourced under the MIT License"
+          }
+        }
+      }
+    },
+    "基于 ntfy 协议的原生 macOS 客户端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A native macOS client for the ntfy protocol"
           }
         }
       }
@@ -2341,12 +2341,12 @@
         }
       }
     },
-    "测试通知中显示的 ntfy 主题名称": {
+    "测试通知中显示的主题名称": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The ntfy topic name shown in the test notification"
+            "value": "The topic name shown in the test notification"
           }
         }
       }
