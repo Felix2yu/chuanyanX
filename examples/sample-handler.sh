@@ -2,7 +2,7 @@
 
 # Example chuanyanX (传言) notification handler script
 # This script receives the notification message as the first argument
-# and ntfy message metadata as environment variables.
+# and message metadata as environment variables.
 
 # First argument (legacy, still supported)
 MESSAGE="$1"

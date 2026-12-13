@@ -73,7 +73,7 @@ enum ConnectivityTest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 15
-        // HTTP headers must be ASCII and ntfy does not URL-decode Title, so the
+        // HTTP headers must be ASCII and the v1 server does not URL-decode Title, so the
         // Chinese text lives in the body; a non-ASCII header is silently dropped.
         request.setValue("test \(trimmedTopic)", forHTTPHeaderField: "Title")
         if let token, !token.isEmpty {

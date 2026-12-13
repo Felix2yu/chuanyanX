@@ -55,7 +55,7 @@ private final class Counter: @unchecked Sendable {
     var value = 0
 }
 
-/// One ntfy JSON line, as the server writes it to the stream.
+/// One v1 wire-format JSON line, as the server writes it to the stream.
 private func pollLine(
     id: String, time: Int, topic: String = "alerts", event: String = "message"
 ) -> String {

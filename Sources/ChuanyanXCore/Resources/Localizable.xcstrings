@@ -1171,12 +1171,12 @@
         }
       }
     },
-    "基于 ntfy 协议的原生 macOS 客户端": {
+    "基于传言协议的原生 macOS 客户端": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A native macOS client for the ntfy protocol"
+            "value": "A native macOS client for the Chuanyan protocol"
           }
         }
       }
@@ -1991,6 +1991,26 @@
         }
       }
     },
+    "服务器显示名同步失败：令牌需要管理员权限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server display-name sync failed: token requires admin permission"
+          }
+        }
+      }
+    },
+    "服务器显示名同步失败：无法连接服务器": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server display-name sync failed: cannot reach the server"
+          }
+        }
+      }
+    },
     "服务器返回 %1$d": {
       "localizations": {
         "en": {
@@ -2781,12 +2801,12 @@
         }
       }
     },
-    "致谢：%@（上游项目原作者）、%@（ntfyx 作者）、%@（ntfy 作者）": {
+    "致谢：%@（上游项目原作者）、%@（ntfyx 作者）、%@（ntfy 作者；传言协议 v1 线格式与其一致）": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With thanks to %@ (original author of the upstream project), %@ (author of ntfyx) and %@ (creator of ntfy)"
+            "value": "With thanks to %@ (original author of the upstream project), %@ (author of ntfyx) and %@ (creator of ntfy, whose wire format the Chuanyan protocol's v1 matches)"
           }
         }
       }

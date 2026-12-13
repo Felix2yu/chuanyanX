@@ -4,25 +4,23 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![macOS 27+](https://img.shields.io/badge/macOS-27%2B-brightgreen.svg)](https://www.apple.com/macos/)
 [![Swift 6.4](https://img.shields.io/badge/Swift-6.4-orange.svg)](https://swift.org/)
-[![Tests](https://img.shields.io/badge/Tests-342-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-576-brightgreen.svg)]()
 
-在 Mac 上接收来自任何来源的推送通知——服务器、IoT 设备、智能家居、CI 流水线或自定义脚本。无需注册账号，既可使用公共 [ntfy.sh](https://ntfy.sh) 服务，也支持自建服务器。
+在 Mac 上接收来自任何来源的推送通知——服务器、IoT 设备、智能家居、CI 流水线或自定义脚本。无需注册账号，既可直接使用公共 [ntfy.sh](https://ntfy.sh) 实例，也支持自建传言服务器。
 
-**传言（chuanyanX）** 是一款原生 macOS 客户端，可订阅 ntfy 主题（topic），并推送带有 SF Symbols 图标、图片和交互按钮的富通知。收到消息时还能自动触发 shell 脚本。
-
-<img src="docs/chuanyanX-snapshot.png" width="400" alt="传言 通知示例">
+**传言（chuanyanX）** 是一款原生 macOS 客户端，按**传言协议**订阅主题（topic），并推送带有 SF Symbols 图标、图片和交互按钮的富通知。收到消息时还能自动触发 shell 脚本。
 
 ## 功能特性
 
 - **原生 macOS 通知**：支持 SF Symbols 图标与本地图片的富通知
-- **多服务器支持**：同时连接多个 ntfy 服务器
-- **Emoji 标签**：自动将 ntfy 标签转换为 emoji 并加入通知标题
+- **多服务器支持**：同时连接多个传言服务器
+- **Emoji 标签**：自动将消息标签转换为 emoji 并加入通知标题
 - **交互按钮**：为通知添加自定义按钮，点击可执行脚本或打开链接
 - **自动执行脚本**：收到消息时自动运行 shell 脚本
 - **静默通知**：接收消息但不弹出通知横幅
 - **安全认证**：令牌安全存储于 macOS 钥匙串（Keychain）
 - **稳健的重连机制**：从容应对网络中断与睡眠/唤醒
-- **优先级映射**：将 ntfy 优先级映射到 macOS 中断级别（紧急、时效性）
+- **优先级映射**：将消息优先级映射到 macOS 中断级别（紧急、时效性）
 - **双运行形态**：双击 / `open` 打开是带 Dock 图标的主窗口应用，`serve` 启动则作为纯后台菜单栏服务
 - **配置热重载**：自动检测并应用配置变更
 - **配置校验**：在菜单栏提示未知配置项和拼写错误
@@ -38,6 +36,18 @@
 - **本地通知服务器**：内建 HTTP 服务器（仅限 localhost），供脚本直接触发通知
 - **设置窗口**：原生 SwiftUI 界面，配置服务器与主题，实时显示连接状态
 - **中英文界面**：默认跟随系统语言，也可在设置里单独指定；语言切换即时生效，服务器发来的消息始终按原文显示
+
+## 传言协议
+
+传言的协议基座是**传言协议（Chuanyan Protocol）**，不是任何现成的第三方推送协议。消息模型、投递语义、客户端动作集以及后续的服务端能力都由它定义，客户端按它实现。
+
+协议 **v1 的线格式（wire format）与 ntfy 保持一致**——这是刻意的过渡安排：现成的 ntfy 服务器、发布脚本与移动端客户端可以零改动接入。兼容只发生在**线格式**这一层，协议本身属于传言：
+
+- **动作集是超集**：`applescript`、`shortcut` 由传言协议定义，ntfy 没有对应物。
+- **语义以传言为准**：优先级到 macOS 中断级别的映射、配置动作覆盖消息动作、主题退役、跨设备已读与删除的回写规则，都按传言协议规定，而不是沿用某个 ntfy 实现的现状。
+- **向前演进**：后续版本会加入 ntfy 不具备的能力，新能力只在传言协议内定义；v1 的线格式兼容作为兼容层继续保留。
+
+因此本文档与界面统一称「传言协议」「传言服务器」。文中出现的 `https://ntfy.sh` 只是当前可直接使用的公共服务器实例；ntfy 是 v1 线格式的兼容对象，不是传言的协议基座。
 
 ## 安装
 
@@ -198,7 +208,7 @@ servers:
 #### 主题字段
 
 - `name`（必填）：主题名称，服务器只接受英文 id（`[-_A-Za-z0-9]`）
-- `display_name`（可选）：界面上显示的名字，可用中文；留空则显示 `name`。也可在历史窗口侧栏右击主题直接添加或修改；主题的先后顺序即侧栏与菜单栏的顺序，拖动侧栏的行即可调整。备注只存在于本地配置（经 iCloud 在 Mac 之间同步），不会写回 ntfy 账号里的订阅名
+- `display_name`（可选）：界面上显示的名字，可用中文；留空则显示 `name`。也可在历史窗口侧栏右击主题直接添加或修改；主题的先后顺序即侧栏与菜单栏的顺序，拖动侧栏的行即可调整。备注只存在于本地配置（经 iCloud 在 Mac 之间同步），不会写回服务器上的订阅名
 - `icon_symbol`（可选）：SF Symbol 图标名称
 - `icon_path`（可选）：本地图片文件路径
 - `auto_run_script`（可选）：每条消息到达时自动执行的脚本
@@ -219,22 +229,22 @@ servers:
 
 各类动作的处理方式汇总：
 
-| 动作类型    | ntfy 协议 | 传言（消息负载）            | 传言（config.yml）          |
-| ----------- | --------- | -------------------------- | --------------------------- |
-| view        | ✅ 标准    | ✅ 支持                     | ✅ 支持                      |
-| http        | ✅ 标准    | ✅ 支持                     | ❌ 不支持（有意为之）        |
-| broadcast   | ✅ 标准    | ❌ 忽略（仅 Android）       | ❌ 不适用                    |
+| 动作类型    | 传言协议 v1 线格式 | 传言（消息负载）      | 传言（config.yml）          |
+| ----------- | ------------------ | -------------------------- | --------------------------- |
+| view        | ✅ 标准             | ✅ 支持                     | ✅ 支持                      |
+| http        | ✅ 标准             | ✅ 支持                     | ❌ 不支持（有意为之）        |
+| broadcast   | ✅ 标准             | ❌ 忽略（仅 Android）       | ❌ 不适用                    |
 | script      | ❌         | ❌ 禁止                     | ✅ 支持                      |
 | applescript | ❌         | ❌ 禁止                     | ✅ 支持                      |
 | shortcut    | ❌         | ❌ 禁止                     | ✅ 支持                      |
 
 > `script`、`applescript` 和 `shortcut` 动作**只能通过 config.yml 配置**——无法通过消息负载触发。这样可防止远程代码执行。
 
-**注意**：`applescript` 和 `shortcut` 是 **传言客户端特有的动作类型**。官方 ntfy 协议仅包含 `view`、`http`、`broadcast` 和 `dismiss`。
+**注意**：`applescript` 和 `shortcut` 是传言协议定义的动作类型，ntfy 线格式里没有对应字段，因此只能从 config.yml 配置。传言协议 v1 的基础动作集——`view`、`http`、`broadcast` 与 `dismiss`——与 ntfy 线格式逐字一致。
 
 ## iCloud 配置同步
 
-多台 Mac 之间共享服务器与主题配置：在一台机器上加好订阅，其余机器自动出现同样的配置。消息本身**不经过 iCloud**——历史、已读、删除都直接从 ntfy 服务器取，服务端已经做了这部分同步。
+多台 Mac 之间共享服务器与主题配置：在一台机器上加好订阅，其余机器自动出现同样的配置。消息本身**不经过 iCloud**——历史、已读、删除都直接从传言服务器取，服务端已经做了这部分同步。
 
 在「设置 → iCloud 同步」打开开关，菜单栏随之出现「立即同步配置」和同步状态。
 
@@ -400,30 +410,30 @@ chmod +x /path/to/your/script.sh
 - 脚本使用绝对路径
 - 公共主题避免使用 `auto_run_script`
 - 妥善保管配置文件（`chmod 600 ~/.config/chuanyanX/config.yml`）
-- 涉及敏感自动化时，使用带认证的自建 ntfy 服务器
+- 涉及敏感自动化时，使用带认证的自建传言服务器
 - 使用 `allowed_schemes` 和 `allowed_domains` 限制可打开的链接范围。
 
 ## 本地通知服务器
 
-传言可以在 localhost 上运行一个本地 HTTP 服务器，让脚本和本地工具直接触发 macOS 通知，无需经过外部 ntfy 服务器。
+传言可以在 localhost 上运行一个本地 HTTP 服务器，让脚本和本地工具直接触发 macOS 通知，无需经过外部传言服务器。
 
 ```mermaid
 flowchart LR
     subgraph External
-        ntfy["🌐 ntfy 服务器"]
+        srv["🌐 传言服务器"]
         cron["⏰ cron / launchd"]
         ci["🔧 CI 流水线"]
     end
 
     subgraph 传言
-        client["📡 ntfy 客户端"]
+        client["📡 传言客户端"]
         script["📜 auto_run_script"]
         local["🖥️ 本地 HTTP 服务器
         127.0.0.1:9292"]
         notif["🔔 macOS 通知"]
     end
 
-    ntfy -- "推送消息" --> client
+    srv -- "推送消息" --> client
     client -- "显示通知" --> notif
     client -- "执行脚本 + NTFY_* 环境变量" --> script
     script -- "POST /notify" --> local
@@ -432,7 +442,7 @@ flowchart LR
     cron -- "POST /notify" --> local
     ci -- "POST /notify" --> local
 
-    style ntfy fill:#4a90d9,stroke:#2c5f8a,color:#fff
+    style srv fill:#4a90d9,stroke:#2c5f8a,color:#fff
     style cron fill:#6c757d,stroke:#495057,color:#fff
     style ci fill:#6c757d,stroke:#495057,color:#fff
     style client fill:#28a745,stroke:#1e7e34,color:#fff
@@ -518,7 +528,7 @@ fi
 
 ## 优先级映射
 
-ntfy 优先级与 macOS 中断级别的对应关系：
+消息优先级与 macOS 中断级别的对应关系（由传言协议规定）：
 
 - 优先级 5 → 紧急（Critical，穿透专注模式）
 - 优先级 4 → 时效性（Time Sensitive，醒目展示）
@@ -534,7 +544,7 @@ macOS 原生通知仅支持纯文本，无法渲染格式化的 markdown。传�
 
 ## Emoji 标签
 
-ntfy 支持在 `Tags` 字段中使用 [emoji 短代码](https://docs.ntfy.sh/emojis/)。这些短代码会自动转换为 emoji，并添加到通知标题前。
+传言协议在 `Tags` 字段中使用 [emoji 短代码](https://docs.ntfy.sh/emojis/)（v1 沿用 ntfy 的短代码表）。这些短代码会自动转换为 emoji，并添加到通知标题前。
 
 示例：`Tags: warning,fire` → **⚠️🔥 Alert**
 
@@ -591,7 +601,7 @@ MIT License
 
 - [Laurent FRANCOISE](https://laurentftech.github.io) —— 上游原作者，这个 macOS 客户端最早由他编写
 - [Felix2yu](https://github.com/Felix2yu) —— [ntfyx](https://github.com/Felix2yu/ntfyx) 的作者，传言即由该项目分支而来
-- [Philipp C. Heckel](https://github.com/binwiederhier) —— [ntfy](https://ntfy.sh) 的作者，本项目建设在其之上
+- [Philipp C. Heckel](https://github.com/binwiederhier) —— [ntfy](https://ntfy.sh) 的作者，传言协议 v1 的线格式与其保持一致
 
 ## 相关项目
 

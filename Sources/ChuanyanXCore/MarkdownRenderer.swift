@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Renders ntfy markdown bodies into an AttributedString for the history list.
+/// Renders protocol markdown bodies into an AttributedString for the history list.
 /// Line level: headings, unordered/ordered lists, blockquotes, fenced code,
 /// horizontal rules. Inline: bold, italic, strikethrough, code spans and links.
 /// Notification banners keep using MarkdownStripper; this is display-only.
@@ -157,7 +157,7 @@ enum MarkdownRenderer {
             }
 
             if let alt = group(1) {
-                // Image: show the alt text with a marker; URLs in ntfy bodies are usually transient.
+                // Image: show the alt text with a marker; URLs in protocol bodies are usually transient.
                 out.append(makePiece("🖼 " + (alt.isEmpty ? L10n.text("图片") : alt), font: baseFont, color: .secondary))
             } else if let label = group(2), let url = group(3) {
                 if let target = URL(string: url) {

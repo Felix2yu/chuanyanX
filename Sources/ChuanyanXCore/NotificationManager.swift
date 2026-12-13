@@ -62,7 +62,7 @@ public final class NotificationManager: NSObject {
     /// Single banner that replaces the flood while a message storm is in progress.
     nonisolated static let burstSummaryIdentifier = "ntfy:burst-summary"
 
-    /// How ntfy's message priority decides banner delivery, mirroring the mobile
+    /// How the protocol's message priority decides banner delivery, mirroring the mobile
     /// clients: 1 (min) never interrupts, 2 (low) arrives quietly.
     enum PriorityHandling: Equatable {
         case suppressed   // priority <= 1: history only, no banner at all
@@ -141,7 +141,7 @@ public final class NotificationManager: NSObject {
 
     // MARK: - Banner identity
 
-    /// Delivered notifications are keyed by the ntfy message id rather than a random UUID,
+    /// Delivered notifications are keyed by the protocol message id rather than a random UUID,
     /// so a message read or deleted on *any* device can be traced back to its banner.
     nonisolated static func identifier(forMessageID messageID: String) -> String {
         "ntfy:\(messageID)"
@@ -167,7 +167,7 @@ public final class NotificationManager: NSObject {
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
-    /// Displays a notification based on an ntfy message and topic configuration.
+    /// Displays a notification based on a protocol message and topic configuration.
     /// During a message storm, individual banners are folded into one summary notification —
     /// hundreds of sound-bearing banners in a few seconds freeze notification center and its
     /// sound queue survives app exit.
@@ -321,7 +321,7 @@ public final class NotificationManager: NSObject {
             content.sound = UNNotificationSound(named: UNNotificationSoundName("Glass.aiff"))
         }
 
-        // Map ntfy priority to interruption levels
+        // Map protocol priority to interruption levels
         if !passive, let priority = message.priority {
             switch priority {
             case 5:
@@ -612,7 +612,7 @@ public final class NotificationManager: NSObject {
         }
     }
 
-    /// Executes an HTTP action from an ntfy message payload
+    /// Executes an HTTP action from a protocol message payload
     private func executeHttpAction(url: URL, details: [String: Any]) {
         let method = (details["method"] as? String)?.uppercased() ?? "POST"
         var request = URLRequest(url: url)
@@ -771,7 +771,7 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
     private func handleActionResponse(_ action: NotificationAction) {
         let actionIdentifier = action.actionIdentifier
 
-        // Check for ntfy message actions
+        // Check for protocol message actions
         if actionIdentifier.hasPrefix("ntfy-action-") {
             let actionType = action.actionTypes[actionIdentifier] ?? "view"
 
@@ -784,7 +784,7 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
                 executeHttpAction(url: url, details: details)
             } else if let urlString = action.actionURLs[actionIdentifier],
                       let url = URL(string: urlString) {
-                Log.info("Opening URL from ntfy action: \(urlString)")
+                Log.info("Opening URL from action: \(urlString)")
                 openUrlSecurely(url, serverBaseURL: action.serverBaseURL)
             }
             return

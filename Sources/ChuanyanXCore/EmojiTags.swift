@@ -1,9 +1,9 @@
 import Foundation
 
-/// Maps ntfy tag names to their corresponding emoji characters
-/// Based on: https://docs.ntfy.sh/emojis/
+/// Maps protocol tag names to their corresponding emoji characters
+/// v1 reuses the shortcode table documented at: https://docs.ntfy.sh/emojis/
 struct EmojiTags {
-    /// Converts an array of ntfy tags to a prefix string with emojis
+    /// Converts an array of protocol tags to a prefix string with emojis
     static func emojiPrefix(for tags: [String]?) -> String {
         guard let tags = tags, !tags.isEmpty else { return "" }
 
@@ -14,7 +14,7 @@ struct EmojiTags {
     }
 
     /// Main mapping of tag names to emojis
-    /// This is a subset of the most common ones - ntfy supports hundreds
+    /// This is a subset of the most common ones - the v1 table holds hundreds
     private static let tagToEmoji: [String: String] = [
         // Smileys & Emotion
         "grinning": "😀",

@@ -2,7 +2,7 @@ import Foundation
 import os
 @testable import ChuanyanXCore
 
-/// In-process ntfy server shaped like the fork's message cache: one append-only table per topic,
+/// In-process server shaped like the fork's message cache: one append-only table per topic,
 /// polled oldest first, where `message_delete` and `message_clear` are stored as events of their
 /// own instead of rewriting the row they act on.
 ///

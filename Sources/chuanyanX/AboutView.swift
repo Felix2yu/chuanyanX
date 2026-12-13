@@ -13,8 +13,7 @@ struct AboutView: View {
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)
 
-            Text(bodyText)
-                .font(.system(size: 12))
+            bodyContent
                 .padding(.top, 10)
 
             Spacer(minLength: 0)
@@ -24,8 +23,9 @@ struct AboutView: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(20)
-        // Taller than the two-credit layout this view started with: the credits now name the
-        // upstream author, the ntfyx author and the ntfy author, which wraps at this width.
+        // Tall enough for the subtitle, the author block and a two-to-three line credit that
+        // names the upstream author, the ntfyx author and the author of the wire format the
+        // protocol's v1 is compatible with.
         .frame(width: 380, height: 240)
         .textSelection(.enabled)
         // The scene's own `Window(_:)` title is fixed when the app launches, so this view-level
@@ -33,21 +33,37 @@ struct AboutView: View {
         .navigationTitle(L("关于传言"))
     }
 
-    /// Assembled per evaluation so a language switch rewrites the credits without a relaunch.
-    private var bodyText: AttributedString {
-        let markdown = [
-            L("基于 ntfy 协议的原生 macOS 客户端"),
-            "",
-            LF("作者：%@", "[Felix2yu](https://github.com/Felix2yu)"),
-            "[chuanyanX on GitHub](https://github.com/Felix2yu/chuanyanX)",
-            "",
-            LF(
-                "致谢：%@（上游项目原作者）、%@（ntfyx 作者）、%@（ntfy 作者）",
-                "[Laurent FRANCOISE](https://laurentftech.github.io)",
-                "[Felix2yu](https://github.com/Felix2yu)",
-                "[Philipp C. Heckel](https://github.com/binwiederhier)"
-            ),
-        ].joined(separator: "\n")
-        return (try? AttributedString(markdown: markdown)) ?? AttributedString("传言")
+    /// Paragraphs are separate `Text` values on purpose: one markdown-parsed string runs the
+    /// blank lines together, because SwiftUI does not render the paragraph runs that
+    /// `AttributedString(markdown:)` stores instead of literal newlines.
+    private var bodyContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(inline(L("基于传言协议的原生 macOS 客户端")))
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(inline(LF("作者：%@", "[Felix2yu](https://github.com/Felix2yu)")))
+                Text(inline("[chuanyanX on GitHub](https://github.com/Felix2yu/chuanyanX)"))
+            }
+
+            Text(
+                inline(
+                    LF(
+                        "致谢：%@（上游项目原作者）、%@（ntfyx 作者）、%@（ntfy 作者；传言协议 v1 线格式与其一致）",
+                        "[Laurent FRANCOISE](https://laurentftech.github.io)",
+                        "[Felix2yu](https://github.com/Felix2yu)",
+                        "[Philipp C. Heckel](https://github.com/binwiederhier)"
+                    )
+                )
+            )
+        }
+        .font(.system(size: 12))
+    }
+
+    /// Inline-only parsing keeps links and drops the paragraph intent that `Text` ignores.
+    private func inline(_ markdown: String) -> AttributedString {
+        (try? AttributedString(
+            markdown: markdown,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(markdown)
     }
 }

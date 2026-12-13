@@ -306,7 +306,7 @@ enum MessageActionService {
 
     // MARK: - Message actions (view / http / copy)
 
-    /// Executes an ntfy message action from the history UI.
+    /// Executes a protocol message action from the history UI.
     /// - Parameters:
     ///   - serverURL: base URL of the server the message came from — allow-lists are
     ///     configured per server, and the same topic name can exist on several.

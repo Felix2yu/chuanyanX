@@ -214,7 +214,7 @@ actor NtfyClient {
     /// Catch-up messages waiting to be handed over, filled and drained on this actor.
     private var catchUpBatch: [NtfyMessage] = []
 
-    // Watchdog: reconnect if no data received for this long (ntfy sends keepalives every ~55s)
+    // Watchdog: reconnect if no data received for this long (v1 servers send keepalives every ~55s)
     private var watchdogTask: Task<Void, Never>?
     private var lastDataReceived: Date = .distantPast
 
@@ -348,7 +348,7 @@ actor NtfyClient {
         dataTask = session.dataTask(with: request)
         dataTask?.resume()
 
-        Log.info("Connecting to ntfy: \(url.absoluteString)")
+        Log.info("Connecting to server: \(url.absoluteString)")
     }
 
     /// Terminal teardown. Invalidates the URLSession and waits for its asynchronous

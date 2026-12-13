@@ -114,5 +114,5 @@ curl -H "Priority: high" -H "Tags: warning" \
 - Use absolute paths in config
 - Store sensitive tokens in the scripts or use environment variables
 - For public topics, prefer action buttons over `auto_run_script`
-- Consider using a self-hosted ntfy server for sensitive automation
+- Consider using a self-hosted server for sensitive automation
 - AppleScript and Shortcut actions can be powerful — only use with trusted servers

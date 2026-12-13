@@ -1,13 +1,13 @@
 import XCTest
 @testable import ChuanyanXCore
 
-/// Integration tests for the ntfy protocol
-/// These tests connect to a real ntfy server (ntfy.sh or local)
+/// Integration tests for the 传言 protocol's v1 wire format
+/// These tests connect to a real server (ntfy.sh or a local instance)
 final class NtfyIntegrationTests: XCTestCase {
     
     // MARK: - Protocol Tests (No Network Required)
     
-    /// Test that we can parse ntfy JSON messages correctly
+    /// Test that we can parse protocol JSON messages correctly
     func testParseNtfyMessageJSON() throws {
         let json = """
         {
@@ -106,7 +106,7 @@ final class NtfyIntegrationTests: XCTestCase {
     
     /// Test parsing keepalive event
     func testParseKeepaliveEvent() throws {
-        // Keepalive events in ntfy only have event and topic
+        // Keepalive events in the v1 wire format only have event and topic
         // The NtfyMessage struct requires id, so we test that it fails without it
         // This is expected behavior - keepalive needs special handling
         let json = """
@@ -135,7 +135,7 @@ final class NtfyIntegrationTests: XCTestCase {
     
     // MARK: - URL Construction Tests
     
-    /// Test URL construction for ntfy connection
+    /// Test URL construction for the server connection
     func testNtfyURLConstruction() {
         let serverURL = "https://ntfy.sh"
         let topic = "test-topic"

@@ -104,6 +104,16 @@ final class SettingsViewModel {
     var hasUnsavedChanges: Bool = false
     var saveError: String?
 
+    /// 服务器显示名基线：key 为「服务器 URL\0主题 id」，值为拉到的显示名（nil 表示服务器也无显示名）。
+    /// 保存时与当前编辑值对比，只对真正改动的主题写回服务器。
+    private var displayNameBaseline: [String: String?] = [:]
+    /// 从服务器拉取显示名失败时给用户一条非阻塞提示。
+    var displayNameSyncError: String?
+
+    private static func baselineKey(serverURL: String, topicName: String) -> String {
+        "\(serverURL)\u{0}\(topicName)"
+    }
+
     // MARK: - Connectivity tests (against the edited, possibly unsaved values)
 
     enum ServerTestState: Equatable {
@@ -227,6 +237,56 @@ final class SettingsViewModel {
 
         hasUnsavedChanges = false
         saveError = nil
+        pullDisplayNamesFromServers()
+    }
+
+    /// 服务器是显示名的权威来源：异步拉取各服务器主题显示名并覆盖本地备注。
+    /// 仅在没有未保存编辑时覆盖，避免打断用户正在输入的内容。
+    private func pullDisplayNamesFromServers() {
+        let targets = servers.map { (url: $0.url, token: $0.token) }
+        guard !targets.isEmpty else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            for target in targets {
+                let token = target.token.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !token.isEmpty else { continue }
+                let result = await TopicDisplayNameSync.fetchDisplayNames(
+                    serverURL: target.url, token: token, session: self.probeSession)
+                self.applyServerDisplayNames(result, serverURL: target.url)
+            }
+        }
+    }
+
+    /// 把拉到的服务器显示名写入编辑态与基线；401/403 等错误只给出轻提示，不覆盖本地值。
+    private func applyServerDisplayNames(
+        _ result: Result<[String: String], TopicDisplayNameSync.SyncResult>,
+        serverURL: String
+    ) {
+        switch result {
+        case .success(let names):
+            guard let serverIndex = servers.firstIndex(where: { $0.url == serverURL }) else { return }
+            // 用户正在编辑该服务器时跳过覆盖，但基线仍以服务器为准。
+            let shouldOverwrite = !hasUnsavedChanges
+            for topicIndex in servers[serverIndex].topics.indices {
+                let topic = servers[serverIndex].topics[topicIndex]
+                let key = Self.baselineKey(serverURL: serverURL, topicName: topic.name)
+                let serverName = names[topic.name]
+                displayNameBaseline[key] = serverName
+                if shouldOverwrite {
+                    servers[serverIndex].topics[topicIndex].displayName = serverName
+                }
+            }
+            if shouldOverwrite { hasUnsavedChanges = false }
+        case .failure(let reason):
+            switch reason {
+            case .unauthorized:
+                displayNameSyncError = L("服务器显示名同步失败：令牌需要管理员权限")
+            case .unreachable, .failed:
+                displayNameSyncError = L("服务器显示名同步失败：无法连接服务器")
+            case .synced:
+                break
+            }
+        }
     }
 
     func save(to path: String? = nil) {
@@ -342,8 +402,53 @@ final class SettingsViewModel {
             }
             // Reset unsaved flag (the assignment above triggers didSet)
             hasUnsavedChanges = false
+
+            // 服务器是显示名的权威来源：把本地改动写回。配置已落盘后才提交，
+            // 避免本地保存失败时把显示名推到服务器。
+            pushDisplayNameChanges()
         } catch {
             saveError = LF("保存失败：%@", error.localizedDescription)
+        }
+    }
+
+    /// 对比当前编辑值与拉取时的基线，仅对改动的主题 PATCH 显示名。
+    private struct DisplayNameChange {
+        let serverURL: String
+        let token: String
+        let topicName: String
+        let displayName: String?
+        let baselineKey: String
+    }
+
+    private func pushDisplayNameChanges() {
+        var changes: [DisplayNameChange] = []
+        for server in servers {
+            let token = server.token.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !token.isEmpty else { continue }
+            for topic in server.topics {
+                let key = Self.baselineKey(serverURL: server.url, topicName: topic.name)
+                let current = topic.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let normalized = current?.isEmpty == true ? nil : current
+                if displayNameBaseline[key] != normalized {
+                    changes.append(DisplayNameChange(
+                        serverURL: server.url, token: token, topicName: topic.name,
+                        displayName: normalized, baselineKey: key))
+                }
+            }
+        }
+        guard !changes.isEmpty else { return }
+        let session = probeSession
+        Task { [weak self] in
+            for change in changes {
+                let result = await TopicDisplayNameSync.updateDisplayName(
+                    serverURL: change.serverURL, token: change.token,
+                    topicName: change.topicName, displayName: change.displayName,
+                    session: session)
+                guard result == .synced else { continue }
+                await MainActor.run {
+                    self?.displayNameBaseline[change.baselineKey] = change.displayName
+                }
+            }
         }
     }
 

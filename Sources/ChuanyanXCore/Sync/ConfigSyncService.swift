@@ -4,7 +4,7 @@ import Observation
 /// Keeps this Mac's configuration file and the shared iCloud Drive file in step: local
 /// edits are merged into the cloud copy, cloud edits are merged into the local file, and
 /// the app's own config reload picks the result up. Messages are deliberately not part of
-/// this — the history is fetched from the ntfy server, which already tracks read and
+/// this — the history is fetched from the server, which already tracks read and
 /// deleted state across devices.
 ///
 /// This facade is the MainActor-visible surface (SwiftUI settings, menu bar); every merge

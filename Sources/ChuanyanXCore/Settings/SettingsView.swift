@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Single-page grouped settings form: 通用 / ntfy 服务器 / 本地通知服务,
+/// Single-page grouped settings form: 通用 / 传言服务器 / 本地通知服务,
 /// servers rendered as collapsible rows so one or two servers stay compact.
 struct SettingsView: View {
     @Bindable var viewModel: SettingsViewModel
@@ -324,6 +324,17 @@ struct SettingsView: View {
                             .foregroundStyle(.red)
                         Text(error)
                             .foregroundStyle(.red)
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                }
+
+                if let syncError = viewModel.displayNameSyncError {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text(syncError)
+                            .foregroundStyle(.orange)
                             .font(.caption)
                             .lineLimit(1)
                     }

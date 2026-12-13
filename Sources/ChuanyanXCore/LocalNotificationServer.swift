@@ -3,7 +3,7 @@ import Network
 
 /// A minimal HTTP server bound to the loopback interface that accepts authenticated POST
 /// requests to trigger local macOS notifications. This allows scripts (e.g. auto_run_script)
-/// to generate notifications without going through an external ntfy server.
+/// to generate notifications without going through an external server.
 ///
 /// Usage: POST http://127.0.0.1:<port>/notify
 ///   Headers: Authorization: Bearer <token from ~/Library/Application Support/chuanyanX/local-token>

@@ -130,7 +130,7 @@ final class ReplayURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-/// One ntfy JSON line, as the server writes it to the stream.
+/// One v1 wire-format JSON line, as the server writes it to the stream.
 private func ndjson(
     id: String, time: Int, topic: String = "t", event: String = "message"
 ) -> String {
