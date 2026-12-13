@@ -3,59 +3,90 @@ import CoreGraphics
 import Darwin
 import ImageIO
 
-// Rasterizes the 传言 (chuanyanX) brand mark — a speech bubble with a spreading
-// signal — in the same 1024 coordinate space as Resources/chuanyanX-icon.svg, into the
-// PNGs that `iconutil` packs into Resources/chuanyanX.icns.
-// Usage: swiftc -O tools/render-icon.swift -o /tmp/render-icon && /tmp/render-icon /tmp/chuanyanX.iconset && iconutil -c icns /tmp/chuanyanX.iconset -o Resources/chuanyanX.icns
+// Rasterizes the 传言 (chuanyanX) brand mark — four vertical bars of unequal height sharing one
+// baseline, on the rust plate the server UI uses for its `ember` accent — in the same 1024
+// coordinate space as Resources/chuanyanX-icon.svg, into the PNGs that `iconutil` packs into
+// Resources/chuanyanX.icns.
+//
+// Geometry scales the 52pt reference mark onto the macOS icon grid:
+//   plate   824pt square, 185pt corners, centred
+//   bars    78pt wide on a 156pt pitch (span 546), heights 157 / 394 / 256 / 492
+//   foot    y = 749, so the group sits optically centred with a little more air below
+//
+// Usage:
+//   swiftc -O tools/render-icon.swift -o /tmp/render-icon
+//   /tmp/render-icon /tmp/chuanyanX.iconset
+//   iconutil -c icns /tmp/chuanyanX.iconset -o Resources/chuanyanX.icns
+
+let CANVAS: CGFloat = 1024.0
+
+func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
 
 func renderIcon(size: Int, to url: URL) {
-    let s = CGFloat(size) / 1024.0
+    let s = CGFloat(size) / CANVAS
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8,
                         bytesPerRow: 0, space: cs,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: (1024 - y) * s) }
-    let bg = CGPath(roundedRect: CGRect(x: 64*s, y: 64*s, width: 896*s, height: 896*s),
-                    cornerWidth: 210*s, cornerHeight: 210*s, transform: nil)
-    ctx.saveGState(); ctx.addPath(bg); ctx.clip()
-    let grad = CGGradient(colorsSpace: cs, colors: [
-        CGColor(red: 0x3A/255, green: 0x2F/255, blue: 0x8F/255, alpha: 1),
-        CGColor(red: 0x6C/255, green: 0x5B/255, blue: 0xE4/255, alpha: 1)
-    ] as CFArray, locations: [0, 1])!
-    ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: 1024*s), end: CGPoint(x: 1024*s, y: 0), options: [])
+    func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: (CANVAS - y) * s) }
+    func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> CGPath {
+        CGPath(roundedRect: CGRect(x: x * s, y: (CANVAS - y - h) * s, width: w * s, height: h * s),
+               cornerWidth: r * s, cornerHeight: r * s, transform: nil)
+    }
+    func plate(_ inset: CGFloat, _ radius: CGFloat) -> CGPath {
+        let side = CANVAS - 2 * inset
+        return CGPath(roundedRect: CGRect(x: inset * s, y: inset * s, width: side * s, height: side * s),
+                      cornerWidth: radius * s, cornerHeight: radius * s, transform: nil)
+    }
+
+    // Plate: a shallow diagonal gradient, then one soft highlight from the upper left.
+    ctx.saveGState()
+    ctx.addPath(plate(100, 185)); ctx.clip()
+    let bg = CGGradient(colorsSpace: cs, colors: [rgb(0xCE4A12), rgb(0xA8370A)] as CFArray,
+                        locations: [0, 1])!
+    ctx.drawLinearGradient(bg, start: P(180, 120), end: P(880, 950),
+                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    let glow = CGGradient(colorsSpace: cs, colors: [rgb(0xFF8A4C, 0.30), rgb(0xFF8A4C, 0.0)] as CFArray,
+                          locations: [0, 1])!
+    ctx.drawRadialGradient(glow, startCenter: P(330, 240), startRadius: 0,
+                           endCenter: P(330, 240), endRadius: 720 * s, options: [])
     ctx.restoreGState()
-    ctx.setLineJoin(.miter); ctx.setLineCap(.butt)
-    ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
-    ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
 
-    // Speech bubble, same silhouette as the app family: centered at x=512, left edge
-    // continues past the bottom edge into the sharp tail tip.
-    let bubble = CGMutablePath()
-    bubble.move(to: P(277, 285)); bubble.addLine(to: P(747, 285))
-    bubble.addQuadCurve(to: P(777, 315), control: P(777, 285))
-    bubble.addLine(to: P(777, 665))
-    bubble.addQuadCurve(to: P(747, 695), control: P(777, 695))
-    bubble.addLine(to: P(340, 695)); bubble.addLine(to: P(247, 748))
-    bubble.addLine(to: P(247, 315))
-    bubble.addQuadCurve(to: P(277, 285), control: P(247, 285))
-    bubble.closeSubpath()
-    ctx.setLineWidth(52 * s); ctx.addPath(bubble); ctx.strokePath()
+    let barW: CGFloat = 78, pitch: CGFloat = 156, spanW: CGFloat = 3 * pitch + barW
+    let startX: CGFloat = (CANVAS - spanW) / 2
+    let baseline: CGFloat = 749
+    let heights: [CGFloat] = [157, 394, 256, 492]
+    func barX(_ i: Int) -> CGFloat { startX + CGFloat(i) * pitch }
 
-    // A spoken word spreading outwards: a solid dot plus three concentric arcs opening to
-    // the right, all centred on the dot so the rings stay aligned at every icon size.
-    let dotX: CGFloat = 408, dotY: CGFloat = 490, dotR: CGFloat = 60
-    ctx.fillEllipse(in: CGRect(x: (dotX - dotR)*s, y: (1024 - dotY - dotR)*s,
-                               width: 2*dotR*s, height: 2*dotR*s))
-    let sweep = 44.0 * Double.pi / 180.0
-    for radius in [CGFloat(150), CGFloat(240)] {
-        let arc = CGMutablePath()
-        let steps = 96
-        for i in 0...steps {
-            let t = -sweep + 2 * sweep * Double(i) / Double(steps)
-            let point = P(dotX + radius * CGFloat(cos(t)), dotY + radius * CGFloat(sin(t)))
-            if i == 0 { arc.move(to: point) } else { arc.addLine(to: point) }
-        }
-        ctx.setLineWidth(52 * s); ctx.addPath(arc); ctx.strokePath()
+    // Shadow: one pass under the whole group, so the bars read as standing on the plate. The
+    // fill is plate-coloured on purpose — it only carries the shadow, and the lit gradients
+    // below paint over it.
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 10 * s, height: -14 * s), blur: 26 * s,
+                  color: rgb(0x5E1C05, 0.55))
+    ctx.setFillColor(rgb(0xB03B0D))
+    for i in 0..<4 {
+        ctx.addPath(rect(barX(i), baseline - heights[i], barW, heights[i], 14)); ctx.fillPath()
+    }
+    ctx.restoreGState()
+
+    // Each bar lit from above. The two short bars take the paler pair, the way they read in the
+    // flat reference: same light, less weight, so the tall pair stays dominant.
+    let lit: [(UInt32, UInt32)] = [(0xFBDFCC, 0xEBB79A), (0xFFFEFB, 0xFCEDE2)]
+    for i in 0..<4 {
+        let (top, foot) = lit[i % 2 == 0 ? 0 : 1]
+        let barTop = baseline - heights[i]
+        ctx.saveGState()
+        ctx.addPath(rect(barX(i), barTop, barW, heights[i], 14)); ctx.clip()
+        let g = CGGradient(colorsSpace: cs, colors: [rgb(top), rgb(foot)] as CFArray,
+                           locations: [0, 1])!
+        ctx.drawLinearGradient(g, start: P(0, barTop), end: P(0, baseline),
+                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        ctx.restoreGState()
     }
 
     let img = ctx.makeImage()!
