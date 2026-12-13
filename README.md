@@ -55,6 +55,8 @@
 
 `install.sh` 会自动识别来源并完成安装：安装到 `/Applications/`、移除旧版（移入废纸篓）、去隔离属性、建立命令行软链。
 
+**无需 sudo**：脚本优先直接写入——`/Applications` 对当前用户可写时（如属于 `admin` 组）全程不弹密码。仅当目标目录不可写时才尝试 sudo；若 sudo 也不可用，则自动回退到用户目录 `~/Applications` 与 `~/.local/bin`（后者需加入 `PATH`，脚本会给出提示）。可用 `INSTALL_DIR` / `CLI_DIR` 环境变量自定义目标路径。
+
 **从预构建包**（包内已附带脚本）：
 
 ```bash

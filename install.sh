@@ -30,6 +30,9 @@ usage() {
 环境变量:
   INSTALL_DIR  安装目标目录（默认 /Applications）
   CLI_DIR      CLI 软链目录（默认 /usr/local/bin）
+
+权限：优先直接写入；目录不可写时才尝试 sudo；无 sudo 时回退到
+  ~/Applications 与 ~/.local/bin（后者需加入 PATH）。
 EOF
 }
 
@@ -53,6 +56,34 @@ run() {
         printf '[dry-run]'; printf ' %q' "$@"; printf '\n'
     else
         "$@"
+    fi
+}
+
+# 目录是否可直接写入：找到最近的存在祖先判断其写权限
+dir_writable() {
+    local p="$1"
+    while [ ! -e "$p" ] && [ "$p" != "/" ]; do
+        p="$(dirname "$p")"
+    done
+    [ -w "$p" ]
+}
+
+# sudo 是否可用（免密，非交互安全）
+SUDO_OK=0
+if [ "$DRY_RUN" -eq 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    SUDO_OK=1
+fi
+
+# 统一执行：目标目录可直接写则直接执行，否则在 sudo 可用时提权
+# 用法：elevate <目标目录> <命令...>
+elevate() {
+    local dir="$1"; shift
+    if dir_writable "$dir"; then
+        run "$@"
+    elif [ "$SUDO_OK" -eq 1 ]; then
+        run sudo "$@"
+    else
+        die "既无法写入 ${dir}，也没有可用的 sudo 权限"
     fi
 }
 
@@ -158,35 +189,56 @@ else
     [ -x "$APP_PATH/Contents/MacOS/$APP_NAME" ] || die "缺少可执行文件: $APP_PATH/Contents/MacOS/$APP_NAME"
 fi
 
-if [ "$DRY_RUN" -eq 0 ]; then
-    sudo -v || die "需要管理员权限"
+# 选定安装目录：优先指定目录；不可写且无 sudo 时回退到 ~/Applications
+TARGET_INSTALL_DIR="$INSTALL_DIR"
+if ! dir_writable "$INSTALL_DIR" && [ "$SUDO_OK" -eq 0 ]; then
+    TARGET_INSTALL_DIR="$HOME/Applications"
+    warn "$INSTALL_DIR 不可写且无 sudo，回退到 $TARGET_INSTALL_DIR"
 fi
+# 确保安装目录存在（否则 cp -R 的目标父目录缺失会失败）
+elevate "$TARGET_INSTALL_DIR" mkdir -p "$TARGET_INSTALL_DIR"
+DEST="$TARGET_INSTALL_DIR/$APP_BUNDLE"
 
-DEST="$INSTALL_DIR/$APP_BUNDLE"
 if [ -d "$DEST" ]; then
     ts="$(date +%Y%m%d%H%M%S)"
     run mkdir -p "$HOME/.Trash"
     trash="$HOME/.Trash/${APP_NAME}-old-${ts}.app"
-    run sudo mv "$DEST" "$trash"
+    elevate "$TARGET_INSTALL_DIR" mv "$DEST" "$trash"
     log "旧版本已移入废纸篓：$trash"
 fi
 
 log "安装到 $DEST"
-run sudo cp -R "$APP_PATH" "$DEST"
-run sudo chown -R "$(id -un)" "$DEST"
-run sudo xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
+elevate "$TARGET_INSTALL_DIR" cp -R "$APP_PATH" "$DEST"
+elevate "$TARGET_INSTALL_DIR" chown -R "$(id -un)" "$DEST"
+elevate "$TARGET_INSTALL_DIR" xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
 
-log "建立命令行软链到 $CLI_DIR"
-run sudo mkdir -p "$CLI_DIR"
-run sudo ln -sf "$DEST/Contents/MacOS/chuanyanxctl" "$CLI_DIR/chuanyanxctl"
-run sudo ln -sf "$DEST/Contents/MacOS/$APP_NAME" "$CLI_DIR/$APP_NAME"
+# 选定 CLI 软链目录：优先指定目录；不可写且无 sudo 时回退到 ~/.local/bin
+TARGET_CLI_DIR="$CLI_DIR"
+if ! dir_writable "$CLI_DIR" && [ "$SUDO_OK" -eq 0 ]; then
+    TARGET_CLI_DIR="$HOME/.local/bin"
+    warn "$CLI_DIR 不可写且无 sudo，回退到 ${TARGET_CLI_DIR}（需将其加入 PATH）"
+fi
+
+log "建立命令行软链到 $TARGET_CLI_DIR"
+elevate "$TARGET_CLI_DIR" mkdir -p "$TARGET_CLI_DIR"
+elevate "$TARGET_CLI_DIR" ln -sf "$DEST/Contents/MacOS/chuanyanxctl" "$TARGET_CLI_DIR/chuanyanxctl"
+elevate "$TARGET_CLI_DIR" ln -sf "$DEST/Contents/MacOS/$APP_NAME" "$TARGET_CLI_DIR/$APP_NAME"
 
 ok "安装完成：$DEST"
 cat <<EOF
 
 验证：
   open "$DEST"
-  "$CLI_DIR/chuanyanxctl" auth list
+  "$TARGET_CLI_DIR/chuanyanxctl" auth list
+EOF
+if [ "$TARGET_CLI_DIR" != "$CLI_DIR" ]; then
+    cat <<EOF
+
+CLI 软链安装在 ${TARGET_CLI_DIR}，若不在 PATH 中请执行：
+  echo 'export PATH="${TARGET_CLI_DIR}:\$PATH"' >> ~/.zshrc
+EOF
+fi
+cat <<EOF
 
 首次打开若被 Gatekeeper 拦下，先执行：
   xattr -dr com.apple.quarantine "$DEST"
