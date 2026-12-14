@@ -144,6 +144,46 @@ final class ChuanyanHubClientTests: XCTestCase {
         XCTAssertEqual(SSEStreamURLProtocol.authorizationHeaders.first, "Bearer tk_hub")
     }
 
+    /// 状态事件各自带语义：`message_unread` 与 `message_update` 都要作为动作事件交给上层，
+    /// 不能当成新消息插入；补收帧里的 `read` 字段也要解出来。
+    func testStateEventsAndAuthorityReadField() async throws {
+        let now = Int(Date().timeIntervalSince1970)
+        let server = freshServer()
+        SSEStreamURLProtocol.configure(chunks: [
+            "event: open\ndata: {\"protocol\":1}\n\n",
+            "id: m1\nevent: message\ndata: {\"id\":\"m1\",\"seq\":3,\"time\":\(now),\"topic\":\"alerts\",\"event\":\"message\",\"message\":\"x\",\"read\":true}\n\n",
+            "event: message\ndata: {\"id\":\"e1\",\"time\":\(now),\"topic\":\"alerts\",\"event\":\"message_unread\",\"sequence_id\":\"m1\"}\n\n",
+            "event: message\ndata: {\"id\":\"e2\",\"time\":\(now),\"topic\":\"alerts\",\"event\":\"message_update\",\"state\":\"pinned\",\"sequence_id\":\"m1\"}\n\n",
+        ])
+
+        let client = ChuanyanHubClient(
+            serverURL: server, topics: ["alerts"], authToken: "tk_hub", fetchMissed: false,
+            urlSessionConfiguration: sseSession()
+        )
+        await client.connect()
+
+        let events = await collectEvents(from: client) { event in
+            if case .actionEvent(let message) = event { return message.event == NtfyMessage.updateEvent }
+            return false
+        }
+        await client.disconnect()
+
+        let messages = events.compactMap { event -> NtfyMessage? in
+            if case .message(let message) = event { return message }
+            return nil
+        }
+        XCTAssertEqual(messages.count, 1, "状态事件不能当成新消息")
+        XCTAssertEqual(messages.first?.read, true, "服务端说读就是读")
+
+        let actions = events.compactMap { event -> NtfyMessage? in
+            if case .actionEvent(let message) = event { return message }
+            return nil
+        }
+        XCTAssertEqual(actions.map { $0.event }, [NtfyMessage.unreadEvent, NtfyMessage.updateEvent])
+        XCTAssertEqual(actions.last?.state, "pinned")
+        XCTAssertEqual(actions.first?.sequenceId, "m1")
+    }
+
     func testReplayedMessageGoesThroughCatchUpBatch() async throws {
         let longAgo = Int(Date().timeIntervalSince1970) - 3_600
         let server = freshServer()

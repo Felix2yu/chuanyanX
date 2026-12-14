@@ -28,7 +28,9 @@ final class MessageStoreTests: XCTestCase {
         priority: Int? = 3,
         tags: [String]? = ["warning"],
         sequenceId: String? = nil,
-        event: String = "message"
+        event: String = "message",
+        read: Bool? = nil,
+        state: String? = nil
     ) -> NtfyMessage {
         NtfyMessage(
             id: id,
@@ -43,7 +45,9 @@ final class MessageStoreTests: XCTestCase {
             actions: nil,
             attachment: nil,
             contentType: nil,
-            sequenceId: sequenceId
+            sequenceId: sequenceId,
+            read: read,
+            state: state
         )
     }
 
@@ -576,6 +580,70 @@ final class MessageStoreTests: XCTestCase {
         let messages = try await store.messages(serverURL: "https://s.example", topic: "alerts")
         XCTAssertEqual(messages.count, 1)
         XCTAssertTrue(messages[0].isRead)
+    }
+
+    /// `message_unread` 是 `message_clear` 的反向事件：取消已读不能被当成已读，
+    /// 也不能把消息删掉。
+    func testUnreadEventClearsTheReadFlag() async throws {
+        try await store.upsert(makeMessage(id: "m1", sequenceId: "seq-1"), serverURL: "https://s.example")
+        _ = try await store.applyActionEvent(
+            makeMessage(id: "evt-read", sequenceId: "seq-1", event: NtfyMessage.clearEvent),
+            serverURL: "https://s.example"
+        )
+        var unread = try await totalUnread()
+        XCTAssertEqual(unread, 0)
+
+        let affected = try await store.applyActionEvent(
+            makeMessage(id: "evt-unread", sequenceId: "seq-1", event: NtfyMessage.unreadEvent),
+            serverURL: "https://s.example"
+        )
+        XCTAssertTrue(affected)
+
+        let messages = try await store.messages(serverURL: "https://s.example", topic: "alerts")
+        XCTAssertEqual(messages.count, 1, "取消已读不是删除")
+        XCTAssertFalse(messages[0].isRead)
+        unread = try await totalUnread()
+        XCTAssertEqual(unread, 1)
+    }
+
+    /// 钉住/归档发的是 `message_update`：它只改元数据，绝不能落到已读上。
+    func testUpdateEventDoesNotTouchReadState() async throws {
+        try await store.upsert(makeMessage(id: "m1", sequenceId: "seq-1"), serverURL: "https://s.example")
+
+        let affected = try await store.applyActionEvent(
+            makeMessage(
+                id: "evt-pin", sequenceId: "seq-1",
+                event: NtfyMessage.updateEvent, state: "pinned"
+            ),
+            serverURL: "https://s.example"
+        )
+        XCTAssertFalse(affected, "本地还没建模钉住，事件应被认下但不动任何行")
+
+        let messages = try await store.messages(serverURL: "https://s.example", topic: "alerts")
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertFalse(messages[0].isRead, "钉住不是已读")
+        let unreadAfter = try await totalUnread()
+        XCTAssertEqual(unreadAfter, 1)
+    }
+
+    /// 补收帧带 `read: true` 时，已经存在的未读行也要对齐成已读：控制事件不在历史里重放，
+    /// 断线期间别处标的已读只能靠这条补上。
+    func testBackfillReadFlagUpgradesAnExistingRow() async throws {
+        try await store.upsert(makeMessage(id: "m1", sequenceId: "seq-1"), serverURL: "https://s.example")
+        let unreadAfter = try await totalUnread()
+        XCTAssertEqual(unreadAfter, 1)
+
+        try await store.upsert(
+            makeMessage(id: "m1", sequenceId: "seq-1", read: true),
+            serverURL: "https://s.example",
+            asBackfill: true
+        )
+
+        let messages = try await store.messages(serverURL: "https://s.example", topic: "alerts")
+        XCTAssertEqual(messages.count, 1)
+        XCTAssertTrue(messages[0].isRead)
+        let unreadAfterBackfill = try await totalUnread()
+        XCTAssertEqual(unreadAfterBackfill, 0)
     }
 
     /// A `since` replay arrives as one batch: rows land, the events inside it still apply to

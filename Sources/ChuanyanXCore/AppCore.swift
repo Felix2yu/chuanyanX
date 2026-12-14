@@ -693,8 +693,8 @@ public final class ChuanyanX {
         }
     }
 
-    /// Handles server-side "message_delete" (gone) / "message_clear" (marked read)
-    /// events by applying them to the matching row in the local history store.
+    /// Handles server-side `message_delete` / `message_clear` / `message_unread` /
+    /// `message_update` events by applying them to the matching row in the local history store.
     private func handleActionEvent(_ event: NtfyMessage, spec: ClientSpec) {
         guard let store = messageStore else { return }
         let serverURL = spec.serverURL

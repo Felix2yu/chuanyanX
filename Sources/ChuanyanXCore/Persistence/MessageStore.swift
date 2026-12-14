@@ -94,21 +94,31 @@ public actor MessageStore {
     }
 
     /// Applies a server-side action event to its target message.
-    /// `message_delete` tombstones the row; `message_clear` — the event the server
-    /// publishes for `/<topic>/<seq>/read|clear` — only marks it read.
+    /// `message_delete` tombstones the row, `message_clear` marks it read, `message_unread`
+    /// clears that flag again, `message_update` (pin/archive) is acknowledged but not stored —
+    /// the history list doesn't model those flags yet.
     /// - Returns: true if a row was affected.
     @discardableResult
     func applyActionEvent(_ event: NtfyMessage, serverURL: String) throws -> Bool {
-        if event.event == NtfyMessage.clearEvent {
+        switch event.event {
+        case NtfyMessage.clearEvent:
             return try applyReadEvent(
                 serverURL: serverURL, topic: event.topic,
                 targetSequenceID: event.sequenceId, targetMessageID: event.id
             )
+        case NtfyMessage.unreadEvent:
+            return try applyUnreadEvent(
+                serverURL: serverURL, topic: event.topic,
+                targetSequenceID: event.sequenceId, targetMessageID: event.id
+            )
+        case NtfyMessage.updateEvent:
+            return false
+        default:
+            return try applyDeleteEvent(
+                serverURL: serverURL, topic: event.topic,
+                targetSequenceID: event.sequenceId, targetMessageID: event.id
+            )
         }
-        return try applyDeleteEvent(
-            serverURL: serverURL, topic: event.topic,
-            targetSequenceID: event.sequenceId, targetMessageID: event.id
-        )
     }
 
     /// The stored row's message id for an action event's target, or nil when the store has
@@ -286,6 +296,21 @@ public actor MessageStore {
     func applyReadEvent(serverURL: String, topic: String, targetSequenceID: String?, targetMessageID: String?) throws -> Bool {
         try db.inDatabase { db in
             try Self.applyReadRow(
+                db, serverURL: serverURL, topic: topic,
+                targetSequenceID: targetSequenceID, targetMessageID: targetMessageID
+            )
+        }
+    }
+
+    /// Applies a server-side `message_unread` event: the counterpart of `applyReadEvent`,
+    /// for a message another client marked unread again.
+    /// - Returns: true if a row was affected.
+    @discardableResult
+    func applyUnreadEvent(
+        serverURL: String, topic: String, targetSequenceID: String?, targetMessageID: String?
+    ) throws -> Bool {
+        try db.inDatabase { db in
+            try Self.applyUnreadRow(
                 db, serverURL: serverURL, topic: topic,
                 targetSequenceID: targetSequenceID, targetMessageID: targetMessageID
             )
@@ -788,10 +813,26 @@ public actor MessageStore {
             encodedJSON(message.actions),
             encodedJSON(message.attachment),
             message.contentType,
-            message.time <= readWatermark ? 1 : 0,
+            // 服务端说读就是读：补收帧带 read 字段时以它为准，能把断线期间错过的已读补上
+            // （控制事件不在历史里重放）。没有该字段时退回水位/time 推断。
+            message.read.map { $0 ? 1 : 0 } ?? (message.time <= readWatermark ? 1 : 0),
             rawJSON
         ]
         try db.execute(sql: sql, arguments: StatementArguments(arguments))
+
+        // 行已存在时 INSERT OR IGNORE 什么也不做，但补收帧带的是服务端权威状态：
+        // 只做「未读 → 已读」这一个方向（单调，不会把本地刚标记的已读打回去），
+        // 断线期间别处标的已读就能补上。
+        if message.read == true, db.changesCount == 0 {
+            try db.execute(
+                sql: """
+                UPDATE messages SET is_read = 1
+                WHERE server_url = ? AND topic = ? AND msg_id = ?
+                  AND is_read = 0 AND is_deleted = 0
+                """,
+                arguments: [serverURL, message.topic, message.id]
+            )
+        }
     }
 
     /// The message id an action event's target row carries (SQL helper).
@@ -824,12 +865,21 @@ public actor MessageStore {
         event: NtfyMessage,
         serverURL: String
     ) throws {
-        if event.event == NtfyMessage.clearEvent {
+        switch event.event {
+        case NtfyMessage.clearEvent:
             _ = try applyReadRow(
                 db, serverURL: serverURL, topic: event.topic,
                 targetSequenceID: event.sequenceId, targetMessageID: event.id
             )
-        } else {
+        case NtfyMessage.unreadEvent:
+            _ = try applyUnreadRow(
+                db, serverURL: serverURL, topic: event.topic,
+                targetSequenceID: event.sequenceId, targetMessageID: event.id
+            )
+        case NtfyMessage.updateEvent:
+            // 钉住/归档还没进本地模型：认下事件即可，绝不能落到"未读/已读"上。
+            return
+        default:
             _ = try applyDeleteRow(
                 db, serverURL: serverURL, topic: event.topic,
                 targetSequenceID: event.sequenceId, targetMessageID: event.id
@@ -865,8 +915,34 @@ public actor MessageStore {
         return db.changesCount > 0
     }
 
-    /// Tombstones the row a `message_delete` event targets (SQL helper). Guarded on
-    /// `is_deleted = 0` like `applyReadRow`: re-applying a replayed event would also refresh
+    /// Clears the read flag a `message_unread` event targets (SQL helper). Guarded on
+    /// `is_read = 1` for the same reason as `applyReadRow`: a replay must not touch a row
+    /// that is already in the wanted state.
+    /// - Returns: true if a row was affected.
+    private static func applyUnreadRow(
+        _ db: Database,
+        serverURL: String,
+        topic: String,
+        targetSequenceID: String?,
+        targetMessageID: String?
+    ) throws -> Bool {
+        try db.execute(
+            sql: """
+            UPDATE messages
+            SET is_read = 0
+            \(actionTargetWhere)
+              AND is_deleted = 0
+              AND is_read = 1
+            """,
+            arguments: StatementArguments(actionTargetArguments(
+                serverURL: serverURL, topic: topic,
+                sequenceID: targetSequenceID, eventID: targetMessageID
+            ))
+        )
+        return db.changesCount > 0
+    }
+
+    /// Tombstones the row a `message_delete` event targets (SQL helper). Guarded on    /// `is_deleted = 0` like `applyReadRow`: re-applying a replayed event would also refresh
     /// `deleted_at`, pushing the tombstone's expiry out every time it came back.
     /// - Returns: true if a row was affected.
     private static func applyDeleteRow(

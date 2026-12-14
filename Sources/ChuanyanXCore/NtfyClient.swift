@@ -18,21 +18,37 @@ struct NtfyMessage: Codable {
     /// 传言 v1 的内部自增序号：中枢订阅的续传游标（`/api/v1/hub/...` 的 `since`/`after`）。
     /// ntfy 服务器不返回它，因此可选。
     var seq: Int64? = nil
+    /// 传言 v1 的列表/补收帧会带上服务端的权威状态；实时控制事件与 ntfy 服务器不带。
+    /// 补收时以它为准，能补上断线期间错过的已读（控制事件不会在历史里重放）。
+    var read: Bool? = nil
+    var pinned: Bool? = nil
+    var archived: Bool? = nil
+    /// 只在 `message_update` 里携带：`pinned` / `unpinned` / `archived` / `unarchived`。
+    var state: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, time, event, topic, message, title, priority, tags, click, actions, attachment, seq
+        case read, pinned, archived, state
         case contentType = "content_type"
         case sequenceId = "sequence_id"
     }
 
-    /// Server events that act on an already-published message. `clearEvent` is what the
-    /// server broadcasts for `/<topic>/<seq>/read|clear`, i.e. "mark as read".
+    /// 服务端对已发布消息的动作事件。每种状态变更都有自己的事件名，客户端不必回查：
+    /// `message_clear` 已读、`message_unread` 取消已读、`message_update` 钉住/归档、
+    /// `message_delete` 删除。
     static let deleteEvent = "message_delete"
     static let clearEvent = "message_clear"
+    static let unreadEvent = "message_unread"
+    static let updateEvent = "message_update"
 
     /// True for events that change an existing message instead of delivering a new one.
     var isActionEvent: Bool {
-        event == Self.deleteEvent || event == Self.clearEvent
+        switch event {
+        case Self.deleteEvent, Self.clearEvent, Self.unreadEvent, Self.updateEvent:
+            return true
+        default:
+            return false
+        }
     }
 
     /// Returns true if this message contains markdown content

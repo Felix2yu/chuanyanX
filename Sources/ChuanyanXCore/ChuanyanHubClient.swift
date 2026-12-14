@@ -331,10 +331,15 @@ struct HubMessageView: Decodable {
     let actions: [NtfyMessage.NtfyAction]?
     let attachment: NtfyMessage.NtfyAttachment?
     let contentType: String?
+    /// 服务端权威状态：补收时用它对齐本地已读，控制事件不会在历史里重放。
+    let read: Bool?
+    let pinned: Bool?
+    let archived: Bool?
+    let state: String?
 
     enum CodingKeys: String, CodingKey {
         case id, seq, cursor, time, topic, event, title, message, priority, tags, click, icon
-        case actions, attachment
+        case actions, attachment, read, pinned, archived, state
         case sequenceID = "sequence_id"
         case contentType = "content_type"
     }
@@ -354,7 +359,11 @@ struct HubMessageView: Decodable {
             attachment: attachment,
             contentType: contentType,
             sequenceId: sequenceID,
-            seq: seq ?? cursor
+            seq: seq ?? cursor,
+            read: read,
+            pinned: pinned,
+            archived: archived,
+            state: state
         )
     }
 }
