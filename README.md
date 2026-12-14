@@ -73,7 +73,7 @@ cd chuanyanX
 ./install.sh          # 自动构建并安装
 ```
 
-也可以显式指定来源：`./install.sh /path/to/chuanyanX.app` 或 `./install.sh /path/to/chuanyanX-<版本>.tar.gz`。加 `--dry-run` 可预览全部操作而不实际写入。
+也可以显式指定来源：`./install.sh /path/to/传言.app` 或 `./install.sh /path/to/chuanyanX-<版本>.tar.gz`。加 `--dry-run` 可预览全部操作而不实际写入。
 
 **注意**：源码构建需要完整版 Xcode（仅 Command Line Tools 不够），SwiftUI 的宏插件不在 Command Line Tools 里。
 
@@ -84,14 +84,14 @@ cd chuanyanX
 ```bash
 # 从 Releases 下载 chuanyanX-<版本>.tar.gz 后
 tar -xzf chuanyanX-<版本>.tar.gz
-sudo cp -r chuanyanX.app /Applications/
+sudo cp -r 传言.app /Applications/
 
 # 命令行工具（可选）
-sudo ln -sf /Applications/chuanyanX.app/Contents/MacOS/chuanyanxctl /usr/local/bin/chuanyanxctl
-sudo ln -sf /Applications/chuanyanX.app/Contents/MacOS/chuanyanX /usr/local/bin/chuanyanX
+sudo ln -sf /Applications/传言.app/Contents/MacOS/chuanyanxctl /usr/local/bin/chuanyanxctl
+sudo ln -sf /Applications/传言.app/Contents/MacOS/chuanyanX /usr/local/bin/chuanyanX
 ```
 
-应用只做 ad-hoc 签名、没有公证，首次打开若被 Gatekeeper 拦下，用右键 → 打开，或先执行 `xattr -dr com.apple.quarantine /Applications/chuanyanX.app`。
+应用只做 ad-hoc 签名、没有公证，首次打开若被 Gatekeeper 拦下，用右键 → 打开，或先执行 `xattr -dr com.apple.quarantine /Applications/传言.app`。
 
 ### 更新
 
@@ -144,6 +144,8 @@ servers:
         auto_run_script: ~/scripts/deploy-handler.sh
 ```
 
+> 不想手写 `topics` 也可以：在「设置 → 传言服务器」里填好 `url` 与 `token`，点「获取主题…」从服务器列表勾选要订阅的主题（需管理员令牌）。服务器上的 `GET /api/v1/topics` 是权威来源，勾选后主题的 `display_name` 也会一并带过来。
+
 3. **（可选）将认证令牌存入钥匙串**
 
 ```bash
@@ -160,7 +162,7 @@ chuanyanX serve
 
 两种运行形态共用同一份配置，启动后常驻菜单栏：
 
-**图形界面（双击图标或 `open chuanyanX.app`，未带任何参数）**
+**图形界面（双击图标或 `open 传言.app`，未带任何参数）**
 - 带 Dock 图标的标准应用，打开即显示 **消息记录** 主窗口
 - 关闭主窗口不会退出应用，通知服务继续在后台运行；点击 Dock 图标可重新打开主窗口
 - 屏幕顶部为完整的应用菜单：`传言`（关于 / 设置 ⌘, / 隐藏 / 退出）、`文件`（消息记录 ⇧⌘H、重载配置 ⌘R、在 Finder 中显示配置、查看日志 ⇧⌘L、关闭 ⌘W）、`编辑`、`窗口`、`帮助`
@@ -297,7 +299,7 @@ servers:
 
 ## CLI 命令
 
-命令分属两个可执行文件（都在 `chuanyanX.app/Contents/MacOS/` 内）：
+命令分属两个可执行文件（都在 `传言.app/Contents/MacOS/` 内）：
 
 - `chuanyanX`：菜单栏应用本体，命令行为 `serve`（后台服务）和 `test-notify`
 - `chuanyanxctl`：纯命令行工具，提供 `init`、`auth`、`sync`

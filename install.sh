@@ -3,8 +3,8 @@
 # 自动识别三种来源：源码仓库 / 现成 .app / 预构建 tar.gz
 set -euo pipefail
 
-APP_NAME="chuanyanX"
-APP_BUNDLE="${APP_NAME}.app"
+APP_NAME="chuanyanX"          # 包内可执行文件名，保持 ASCII
+APP_BUNDLE="传言.app"          # Finder / Dock / 通知设置显示的名字
 INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 CLI_DIR="${CLI_DIR:-/usr/local/bin}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +21,7 @@ usage() {
 来源（不传则自动探测，按优先级：源码 > .app > tar.gz）：
   源码目录    含 build-app.sh 与 Package.swift，先构建再安装
   xxx.app     直接使用现成的 app bundle
-  xxx.tar.gz  解压后使用其中的 chuanyanX.app
+  xxx.tar.gz  解压后使用其中的 传言.app
 
 选项:
   -n, --dry-run   只打印将要执行的操作，不做任何写入
@@ -199,6 +199,16 @@ fi
 elevate "$TARGET_INSTALL_DIR" mkdir -p "$TARGET_INSTALL_DIR"
 DEST="$TARGET_INSTALL_DIR/$APP_BUNDLE"
 
+# 旧版本换过包名（chuanyanX.app → 传言.app）：把遗留的包一并移入废纸篓，避免
+# 同一 bundle id 在 LaunchServices 里出现两份、出现两个「开机时启动」候选。
+LEGACY_DEST="$TARGET_INSTALL_DIR/${APP_NAME}.app"
+if [ "$LEGACY_DEST" != "$DEST" ] && [ -d "$LEGACY_DEST" ]; then
+    ts="$(date +%Y%m%d%H%M%S)"
+    run mkdir -p "$HOME/.Trash"
+    elevate "$TARGET_INSTALL_DIR" mv "$LEGACY_DEST" "$HOME/.Trash/${APP_NAME}-legacy-${ts}.app"
+    warn "旧包名的应用已移入废纸篓：$HOME/.Trash/${APP_NAME}-legacy-${ts}.app"
+fi
+
 if [ -d "$DEST" ]; then
     ts="$(date +%Y%m%d%H%M%S)"
     run mkdir -p "$HOME/.Trash"
@@ -211,6 +221,16 @@ log "安装到 $DEST"
 elevate "$TARGET_INSTALL_DIR" cp -R "$APP_PATH" "$DEST"
 elevate "$TARGET_INSTALL_DIR" chown -R "$(id -un)" "$DEST"
 elevate "$TARGET_INSTALL_DIR" xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
+
+# 重新登记 LaunchServices：否则 Finder / Dock / 通知设置会继续显示缓存里的旧应用名。
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [ -x "$LSREGISTER" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '[dry-run]'; printf ' %q' "$LSREGISTER" -f "$DEST"; printf '\n'
+    else
+        elevate "$TARGET_INSTALL_DIR" "$LSREGISTER" -f "$DEST" >/dev/null 2>&1 || true
+    fi
+fi
 
 # 选定 CLI 软链目录：优先指定目录；不可写且无 sudo 时回退到 ~/.local/bin
 TARGET_CLI_DIR="$CLI_DIR"

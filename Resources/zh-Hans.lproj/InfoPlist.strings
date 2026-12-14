@@ -1,0 +1,3 @@
+/* 中文界面下菜单栏应用菜单、关于面板与通知设置里显示的名字。 */
+"CFBundleName" = "传言";
+"CFBundleDisplayName" = "传言";

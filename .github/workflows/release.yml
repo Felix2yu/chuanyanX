@@ -53,7 +53,7 @@ jobs:
           # archive can be installed with a single `./install.sh`.
           cp "${GITHUB_WORKSPACE}/install.sh" .
           chmod +x install.sh
-          tar -czf "chuanyanX-${VERSION}.tar.gz" chuanyanX.app install.sh
+          tar -czf "chuanyanX-${VERSION}.tar.gz" 传言.app install.sh
       
       - name: Create Release
         uses: softprops/action-gh-release@v1

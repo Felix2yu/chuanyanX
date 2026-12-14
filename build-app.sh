@@ -1,18 +1,21 @@
 #!/bin/bash
 set -e
 
-echo "Building chuanyanX app bundle..."
+echo "Building 传言 app bundle..."
 
 # Build the executable. `-disable-sandbox` is required for the @Observable macro
 # plugin when building under a restricted (sandboxed) SwiftPM environment.
 swift build -c release -Xswiftc -disable-sandbox
 
-# Create app bundle structure
+# Create app bundle structure. Finder / Dock / 通知设置 display the bundle's directory name,
+# so the bundle is named 传言.app while the executables inside keep their ASCII names.
 APP_NAME="chuanyanX"
-APP_BUNDLE="$APP_NAME.app"
+APP_BUNDLE="传言.app"
 BUILD_DIR=".build/release"
 
 rm -rf "$BUILD_DIR/$APP_BUNDLE"
+# 旧包名的产物一并清掉，否则 .build/release/*.app 通配会把两份应用都传上去。
+rm -rf "$BUILD_DIR/${APP_NAME}.app"
 mkdir -p "$BUILD_DIR/$APP_BUNDLE/Contents/MacOS"
 mkdir -p "$BUILD_DIR/$APP_BUNDLE/Contents/Resources"
 
@@ -26,6 +29,14 @@ cp "Resources/Info.plist" "$BUILD_DIR/$APP_BUNDLE/Contents/"
 
 # Copy icon
 cp "Resources/chuanyanX.icns" "$BUILD_DIR/$APP_BUNDLE/Contents/Resources/"
+
+# Copy InfoPlist.strings localizations: macOS shows the localized CFBundleDisplayName in the
+# menu-bar app menu and About panel, and falls back to the bundle name above everywhere else.
+for lproj in Resources/*.lproj; do
+    [ -d "$lproj" ] || continue
+    cp -R "$lproj" "$BUILD_DIR/$APP_BUNDLE/Contents/Resources/"
+    echo "Bundled localization: $(basename "$lproj")"
+done
 
 # Copy SwiftPM resource bundles (Localizable.xcstrings compiles into ChuanyanXCore's bundle;
 # without it the app has no translation tables and every string falls back to Chinese).

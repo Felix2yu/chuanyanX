@@ -41,7 +41,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: chuanyanX-app
-          # A glob rather than the literal directory, so the zip keeps the chuanyanX.app folder
+          # A glob rather than the literal directory, so the zip keeps the 传言.app folder
           # instead of dropping its Contents/ straight at the artifact root.
           path: .build/release/*.app
           if-no-files-found: error
