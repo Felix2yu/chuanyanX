@@ -91,7 +91,9 @@ sudo ln -sf /Applications/传言.app/Contents/MacOS/chuanyanxctl /usr/local/bin/
 sudo ln -sf /Applications/传言.app/Contents/MacOS/chuanyanX /usr/local/bin/chuanyanX
 ```
 
-应用只做 ad-hoc 签名、没有公证，首次打开若被 Gatekeeper 拦下，用右键 → 打开，或先执行 `xattr -dr com.apple.quarantine /Applications/传言.app`。
+应用只做本地签名、没有公证，首次打开若被 Gatekeeper 拦下，用右键 → 打开，或先执行 `xattr -dr com.apple.quarantine /Applications/传言.app`。
+
+源码构建建议先跑一次 `tools/signing/bootstrap-identity.sh`。它创建一个固定的本地签名身份，让应用跨构建、跨重装保持同一个签名指纹；否则 ad-hoc 签名的指纹每次构建都变，钥匙串会反复要求授权读取服务器令牌。详见 [docs/signing.md](docs/signing.md)。
 
 ### 更新
 

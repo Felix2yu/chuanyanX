@@ -47,9 +47,39 @@ for bundle in "$BUILD_DIR"/*.bundle; do
     echo "Bundled resources: $(basename "$bundle")"
 done
 
-# Ad-hoc sign the app bundle (required for notifications to work)
+# Sign the app bundle (required for notifications to work).
+#
+# A stable signing identity matters beyond Gatekeeper: the keychain records the app's
+# designated requirement when a token is stored, and matches it again on every read.
+# Ad-hoc signatures have no identity, so their requirement degrades to `cdhash H"…"` —
+# a hash of the binary that changes on every build. That is why reinstalling used to
+# trigger a fresh "allow access to your keychain" prompt each time.
+#
+# tools/signing/bootstrap-identity.sh creates a local self-signed code-signing cert;
+# signing with it yields `identifier "im.yufei.chuanyan" and certificate root = H"…"`,
+# which survives rebuilds. CI has no such keychain and falls back to ad-hoc.
+SIGN_IDENTITY="${CHUANYANX_SIGN_IDENTITY:-ChuanyanX Local Signing}"
+SIGN_KEYCHAIN="${CHUANYANX_SIGN_KEYCHAIN:-$HOME/Library/Keychains/chuanyanx-signing.keychain-db}"
+SIGN_PASS_FILE="${CHUANYANX_SIGN_PASS_FILE:-$HOME/.local/state/chuanyanx/signing-keychain.pass}"
+
 echo "Signing app bundle..."
-codesign --force --deep --sign - "$BUILD_DIR/$APP_BUNDLE"
+SIGN_ARGS=(--force --deep)
+if security find-identity -p codesigning "$SIGN_KEYCHAIN" 2>/dev/null | grep -qF "\"$SIGN_IDENTITY\""; then
+    if [ -r "$SIGN_PASS_FILE" ]; then
+        security unlock-keychain -p "$(cat "$SIGN_PASS_FILE")" "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
+    fi
+    SIGN_ARGS+=(--sign "$SIGN_IDENTITY" --keychain "$SIGN_KEYCHAIN")
+    echo "  identity: $SIGN_IDENTITY (stable — keychain authorization survives rebuilds)"
+else
+    SIGN_ARGS+=(--sign -)
+    cat <<'WARN'
+  [!] 没有找到固定签名身份「ChuanyanX Local Signing」，改用 ad-hoc 签名。
+      ad-hoc 每次构建的签名指纹都不同，安装后钥匙串会反复要求授权令牌访问。
+      执行一次 tools/signing/bootstrap-identity.sh 即可消除（详见 docs/signing.md）。
+WARN
+fi
+codesign "${SIGN_ARGS[@]}" "$BUILD_DIR/$APP_BUNDLE"
+codesign --verify --deep --strict "$BUILD_DIR/$APP_BUNDLE"
 
 echo "✅ App bundle created at: $BUILD_DIR/$APP_BUNDLE"
 echo ""

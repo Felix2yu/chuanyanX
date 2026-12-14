@@ -232,6 +232,14 @@ if [ -x "$LSREGISTER" ]; then
     fi
 fi
 
+# 签名身份检查：ad-hoc 签名没有稳定身份，其 designated requirement 是二进制的
+# cdhash，每次构建都变，钥匙串 ACL 认不出"还是同一个应用"，于是每次重装都重新
+# 询问令牌授权。固定身份由 tools/signing/bootstrap-identity.sh 生成。
+if [ "$DRY_RUN" -eq 0 ] && codesign -dv "$DEST" 2>&1 | grep -q "Signature=adhoc"; then
+    warn "当前是 ad-hoc 签名：每次重装后钥匙串都会重新询问令牌授权。"
+    warn "根治：在源码仓库执行一次 tools/signing/bootstrap-identity.sh，再重新构建安装。"
+fi
+
 # 选定 CLI 软链目录：优先指定目录；不可写且无 sudo 时回退到 ~/.local/bin
 TARGET_CLI_DIR="$CLI_DIR"
 if ! dir_writable "$CLI_DIR" && [ "$SUDO_OK" -eq 0 ]; then
