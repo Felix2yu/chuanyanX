@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@ 还没有主题：点「获取主题…」从服务器勾选，或手动添加": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has no topics yet: pick them from the server with Fetch Topics…, or add one manually"
+          }
+        }
+      }
+    },
     "%d 个主题": {
       "localizations": {
         "en": {
@@ -111,12 +121,32 @@
         }
       }
     },
+    "HTTP %1$d%2$@：%3$@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP %1$d%2$@: %3$@"
+          }
+        }
+      }
+    },
     "HTTP %d": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "HTTP %d"
+          }
+        }
+      }
+    },
+    "HTTP %d，且没有传言的错误格式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP %d without Chuanyan's error envelope"
           }
         }
       }
@@ -371,6 +401,16 @@
         }
       }
     },
+    "不是传言服务器：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a Chuanyan server: %@"
+          }
+        }
+      }
+    },
     "不限制": {
       "localizations": {
         "en": {
@@ -561,12 +601,32 @@
         }
       }
     },
+    "令牌有效，但没有投递权限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token works, but it has no publish permission"
+          }
+        }
+      }
+    },
     "令牌被服务器拒绝": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Token rejected by the server"
+          }
+        }
+      }
+    },
+    "令牌需要管理员权限，无法读取主题列表；也可以直接手填主题 id": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token needs admin rights to list topics; you can also type the topic id yourself"
           }
         }
       }
@@ -731,12 +791,32 @@
         }
       }
     },
+    "先填写令牌：读取主题列表需要管理员令牌": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a token first: listing topics requires an admin token"
+          }
+        }
+      }
+    },
     "全局搜索": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Global search"
+          }
+        }
+      }
+    },
+    "全选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select All"
           }
         }
       }
@@ -997,6 +1077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only Chuanyan's own interface text changes. The choice is saved on this Mac and never synced; messages from your servers keep their original wording. The main menu and a few window titles only follow after Chuanyan restarts."
+          }
+        }
+      }
+    },
+    "可以直接点「添加主题」手动填写主题 id": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Add Topic to type a topic id yourself"
           }
         }
       }
@@ -1381,6 +1471,16 @@
         }
       }
     },
+    "已添加": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added"
+          }
+        }
+      }
+    },
     "已触发一次传言配置同步。": {
       "localizations": {
         "en": {
@@ -1491,22 +1591,12 @@
         }
       }
     },
-    "意外的发送结果": {
+    "意外的读取结果": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unexpected send result"
-          }
-        }
-      }
-    },
-    "意外的探测结果": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unexpected probe result"
+            "value": "Unexpected result"
           }
         }
       }
@@ -1611,12 +1701,12 @@
         }
       }
     },
-    "按当前填写的地址与令牌探测服务器（无需先保存）": {
+    "按当前填写的地址与令牌探测：确认对方是传言服务器，且令牌带投递权限（无需先保存）": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Probes the server with the address and token you just typed (no need to save first)."
+            "value": "Probe the entered address and token: confirms the server is Chuanyan and the token can publish (no need to save first)"
           }
         }
       }
@@ -1781,6 +1871,16 @@
         }
       }
     },
+    "是传言服务器，但还需要填写令牌": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a Chuanyan server, but a token is still required"
+          }
+        }
+      }
+    },
     "显示名称（可用中文）": {
       "localizations": {
         "en": {
@@ -1931,6 +2031,16 @@
         }
       }
     },
+    "服务器上还没有主题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server has no topics yet"
+          }
+        }
+      }
+    },
     "服务器主题": {
       "localizations": {
         "en": {
@@ -2011,6 +2121,16 @@
         }
       }
     },
+    "服务器没有返回 HTTP 响应": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server did not return an HTTP response"
+          }
+        }
+      }
+    },
     "服务器返回 %1$d": {
       "localizations": {
         "en": {
@@ -2021,12 +2141,32 @@
         }
       }
     },
+    "服务器返回 %1$d（稍后重试：%@）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server returned %1$d (retry later: %@)"
+          }
+        }
+      }
+    },
     "服务器返回 %1$d（限速），%2$d 秒后可重试": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The server returned %1$d (rate limited). You can retry in %2$d seconds."
+          }
+        }
+      }
+    },
+    "服务器返回 %d": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server returned %d"
           }
         }
       }
@@ -2271,6 +2411,16 @@
         }
       }
     },
+    "正在从服务器读取主题…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading topics from the server…"
+          }
+        }
+      }
+    },
     "正在同步…": {
       "localizations": {
         "en": {
@@ -2437,6 +2587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Message storm merged into one banner: %@"
+          }
+        }
+      }
+    },
+    "添加 %d 个主题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %d topics"
           }
         }
       }
@@ -2811,6 +2971,26 @@
         }
       }
     },
+    "获取主题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch Topics"
+          }
+        }
+      }
+    },
+    "获取主题…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetch Topics…"
+          }
+        }
+      }
+    },
     "菜单栏、历史列表和通知标题显示这个名字；留空则显示主题 id": {
       "localizations": {
         "en": {
@@ -2881,6 +3061,16 @@
         }
       }
     },
+    "该地址没有传言的接口（HTTP %d）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no Chuanyan API at this address (HTTP %d)"
+          }
+        }
+      }
+    },
     "该服务器暂无本地消息": {
       "localizations": {
         "en": {
@@ -2907,6 +3097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter a topic name."
+          }
+        }
+      }
+    },
+    "读取服务器上的主题列表并勾选订阅；不必手抄主题 id（需管理员令牌）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the server's topic list and check the ones to subscribe to; no need to copy topic ids by hand (requires an admin token)"
           }
         }
       }
@@ -2941,6 +3141,26 @@
         }
       }
     },
+    "返回的是网页或其他接口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "it answered with a web page or a different API"
+          }
+        }
+      }
+    },
+    "还没有主题：点「获取主题…」从服务器勾选，或手动添加后填写主题 id": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No topics yet: use Fetch Topics… to pick them from the server, or add one and type its id"
+          }
+        }
+      }
+    },
     "连接中…": {
       "localizations": {
         "en": {
@@ -2971,12 +3191,22 @@
         }
       }
     },
-    "连接正常 · v%@": {
+    "连接正常 · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connection OK · v%@"
+            "value": "Connected · %@"
+          }
+        }
+      }
+    },
+    "连接正常 · %@（管理员）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected · %@ (admin)"
           }
         }
       }

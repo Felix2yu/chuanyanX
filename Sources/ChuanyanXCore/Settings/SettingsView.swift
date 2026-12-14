@@ -367,6 +367,7 @@ private struct ServerRowView: View {
     @Binding var server: EditableServer
     let viewModel: SettingsViewModel
     @State private var showTokenSheet = false
+    @State private var showTopicPicker = false
     @State private var isExpanded = true
 
     var body: some View {
@@ -410,7 +411,16 @@ private struct ServerRowView: View {
                     }
                     .buttonStyle(.borderless)
                     .disabled(server.url.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .help(L("按当前填写的地址与令牌探测服务器（无需先保存）"))
+                    .help(L("按当前填写的地址与令牌探测：确认对方是传言服务器，且令牌带投递权限（无需先保存）"))
+
+                    Button {
+                        showTopicPicker = true
+                    } label: {
+                        Label(L("获取主题…"), systemImage: "list.bullet.rectangle")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(server.url.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .help(L("读取服务器上的主题列表并勾选订阅；不必手抄主题 id（需管理员令牌）"))
 
                     testResultView(viewModel.serverTestStates[server.id])
                     Spacer()
@@ -435,6 +445,12 @@ private struct ServerRowView: View {
                 )
 
                 Divider()
+
+                if server.topics.isEmpty {
+                    Text(L("还没有主题：点「获取主题…」从服务器勾选，或手动添加后填写主题 id"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 ForEach($server.topics) { $topic in
                     TopicRowView(
@@ -482,6 +498,9 @@ private struct ServerRowView: View {
         .sheet(isPresented: $showTokenSheet) {
             TokenSheetView(server: $server)
         }
+        .sheet(isPresented: $showTopicPicker) {
+            TopicPickerSheet(viewModel: viewModel, server: server)
+        }
     }
 
     /// One 允许跳转方案 / 信任域名 row: mode popup plus, in custom mode, the list input.
@@ -518,20 +537,38 @@ private struct ServerRowView: View {
     }
 
     @ViewBuilder
-    private func testResultView(_ state: SettingsViewModel.ServerTestState?) -> some View {        switch state {
+    private func testResultView(_ state: SettingsViewModel.ServerTestState?) -> some View {
+        switch state {
         case .testing:
             ProgressView().controlSize(.small)
-        case .reachable(let version):
+        case .verified(let identity, let isAdmin):
             Label(
-                version.map { LF("连接正常 · v%@", $0) } ?? L("连接正常"),
+                identity.isEmpty
+                    ? L("连接正常")
+                    : (isAdmin
+                        ? LF("连接正常 · %@（管理员）", identity)
+                        : LF("连接正常 · %@", identity)),
                 systemImage: "checkmark.circle.fill"
             )
             .foregroundStyle(.green)
             .font(.caption)
+        case .missingToken:
+            Label(L("是传言服务器，但还需要填写令牌"), systemImage: "key")
+                .foregroundStyle(.orange)
+                .font(.caption)
+        case .readOnlyToken:
+            Label(L("令牌有效，但没有投递权限"), systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .font(.caption)
         case .tokenRejected:
             Label(L("令牌被服务器拒绝"), systemImage: "key.slash")
                 .foregroundStyle(.red)
                 .font(.caption)
+        case .notChuanyan(let reason):
+            Label(LF("不是传言服务器：%@", reason), systemImage: "questionmark.circle.fill")
+                .foregroundStyle(.red)
+                .font(.caption)
+                .lineLimit(1)
         case .failed(let reason):
             Label(LF("连接失败：%@", reason), systemImage: "xmark.circle.fill")
                 .foregroundStyle(.red)

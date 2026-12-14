@@ -484,7 +484,12 @@ public final class HistoryViewModel {
                 authToken: configStore.authToken(forServer: ref.serverURL)
             )
             if !synced,
-               let targetID = MessageActionService.serverTargetID(sequenceID: sequenceID, messageID: messageID) {
+               let targetID = await MessageActionService.actionTargetID(
+                   serverURL: ref.serverURL,
+                   sequenceID: sequenceID,
+                   messageID: messageID,
+                   authToken: configStore.authToken(forServer: ref.serverURL)
+               ) {
                 try? await self.store.enqueuePendingReads(
                     serverURL: ref.serverURL, topic: ref.topic, ids: [targetID]
                 )

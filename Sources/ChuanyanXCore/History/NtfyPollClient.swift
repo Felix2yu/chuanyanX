@@ -99,6 +99,8 @@ enum NtfyPollClient {
         /// rows to fit. Advancing a sync cursor past a truncated replay would orphan
         /// those rows, so the caller must not treat the newest event as fully caught up.
         var truncated = false
+        /// 协议自己的续传游标（传言 v1 的 `seq:<n>`）。为 nil 时游标退回 `newestEvent.id`。
+        var nextCursor: String?
     }
 
     /// Streams the poll response and hands the replayed events over in batches. A full sync

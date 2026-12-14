@@ -19,8 +19,13 @@ private final class MarkReadMockProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        let path = MarkReadMockProtocol.requestPath(for: request)
         MarkReadMockProtocol.lock.lock()
-        MarkReadMockProtocol._paths.append(MarkReadMockProtocol.requestPath(for: request))
+        // 协议探测（`/api/v1/auth/me`）不是业务动作，别混进 `paths` 的计数——
+        // 这些用例断言的是“发了几次已读/删除请求”。
+        if path != "api/v1/auth/me" {
+            MarkReadMockProtocol._paths.append(path)
+        }
         let status = MarkReadMockProtocol._status
         MarkReadMockProtocol.lock.unlock()
 

@@ -31,11 +31,27 @@ public final class HistorySyncService {
     private var scheduledRetries: [TopicRef: Task<Void, Never>] = [:]
     private var rateLimitAttempts: [TopicRef: Int] = [:]
 
-    /// Network seam so tests can script failures without a live server.
+    /// Network seam so tests can script failures without a live server. The default
+    /// implementation picks the transport that matches the server's protocol: 传言 v1
+    /// 的中枢 API 或 ntfy 兼容的 `/{topic}/json`。
     var poll: @Sendable (
         _ serverURL: String, _ topic: String, _ since: String, _ authToken: String?,
         _ onEvents: @escaping @Sendable ([NtfyMessage]) async throws -> Void
-    ) async throws -> NtfyPollClient.PollResult = NtfyPollClient.poll
+    ) async throws -> NtfyPollClient.PollResult = { serverURL, topic, since, authToken, onEvents in
+        let flavor = await ServerFlavorProbe.flavor(serverURL: serverURL, token: authToken)
+        switch flavor {
+        case .chuanyanV1:
+            return try await ChuanyanPollClient.poll(
+                serverURL: serverURL, topic: topic, since: since,
+                authToken: authToken, onEvents: onEvents
+            )
+        case .ntfy:
+            return try await NtfyPollClient.poll(
+                serverURL: serverURL, topic: topic, since: since,
+                authToken: authToken, onEvents: onEvents
+            )
+        }
+    }
 
     /// audit 2.5: a rate-limited sync retries on its own once the window lapses.
     static let autoRetryLimit = 2
@@ -144,7 +160,7 @@ public final class HistorySyncService {
             } else if let newest = result.newestEvent {
                 try await store.setSyncedInfo(
                     serverURL: ref.serverURL, topic: ref.topic,
-                    id: newest.id, time: newest.time
+                    id: result.nextCursor ?? newest.id, time: newest.time
                 )
             }
 

@@ -30,6 +30,9 @@ enum MessageActionService {
     /// `/{topic}/{id1,id2,…}/read` route.
     static let sequenceIDsPerRequest = 50
 
+    /// `POST /api/v1/messages/batch` 一次接受的 id 上限（服务端约束是 1…200）。
+    static let chuanyanBatchLimit = 200
+
     /// The id a `/read` or `/delete` request addresses a message by: the publisher's sequence
     /// id, or the message id for messages published without one.
     /// - Returns: nil when neither id has the shape the server accepts, so that the caller can
@@ -56,11 +59,14 @@ enum MessageActionService {
         }
     }
 
-    /// Requests the server to delete a cached message:
-    /// `DELETE {server}/{topic}/{sequence_id}` (fork supports it; upstream >= v2.16).
+    /// Requests the server to delete a cached message.
+    ///
+    /// 传言 v1：`DELETE /api/v1/messages/{id}`（id 是消息 id）。
+    /// ntfy 分叉：`DELETE {server}/{topic}/{sequence_id}`（fork 支持；upstream >= v2.16），
+    /// 路由只收单个 id，所以清空一个主题是一条消息一个请求。
+    ///
     /// Any failure is logged and reported through the return value — the local tombstone stays
-    /// in place either way. The delete route takes a single id, so clearing a topic costs one
-    /// request per message.
+    /// in place either way.
     /// - Returns: true when the server accepted the event (or the target is already gone).
     @discardableResult
     static func deleteOnServer(
@@ -71,6 +77,32 @@ enum MessageActionService {
         authToken: String?,
         session: URLSession = .shared
     ) async -> Bool {
+        let flavor = await ServerFlavorProbe.flavor(
+            serverURL: serverURL, token: authToken, session: session
+        )
+        return await deleteOnServer(
+            flavor: flavor, serverURL: serverURL, topic: topic,
+            sequenceID: sequenceID, messageID: messageID,
+            authToken: authToken, session: session
+        )
+    }
+
+    private static func deleteOnServer(
+        flavor: ServerFlavor,
+        serverURL: String,
+        topic: String,
+        sequenceID: String?,
+        messageID: String,
+        authToken: String?,
+        session: URLSession
+    ) async -> Bool {
+        if flavor == .chuanyanV1 {
+            return await chuanyanDeleteMessage(
+                serverURL: serverURL, messageID: messageID,
+                authToken: authToken, session: session
+            )
+        }
+
         guard let targetID = serverTargetID(sequenceID: sequenceID, messageID: messageID) else {
             return false
         }
@@ -110,6 +142,56 @@ enum MessageActionService {
         }
     }
 
+    /// `DELETE /api/v1/messages/{id}`。
+    /// - Returns: true 表示服务端已删除，或这条消息本来就不在了（404）。
+    private static func chuanyanDeleteMessage(
+        serverURL: String,
+        messageID: String,
+        authToken: String?,
+        session: URLSession
+    ) async -> Bool {
+        guard isChuanyanMessageID(messageID) else {
+            Log.error("传言删除：消息 id 形状不合法（\(messageID)）")
+            return false
+        }
+        guard let url = chuanyanURL(serverURL, path: "/api/v1/messages/\(messageID)") else {
+            Log.error("传言删除：服务器地址无效（\(serverURL)）")
+            return false
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let authToken {
+            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                Log.error("传言删除失败（\(messageID)）：没有 HTTP 响应")
+                return false
+            }
+            switch http.statusCode {
+            case 200...299:
+                Log.info("传言删除成功：\(messageID)")
+                return true
+            case 404:
+                Log.info("传言删除：\(messageID) 已不存在")
+                return true
+            case 401, 403:
+                Log.error("传言删除被拒（\(messageID)）：HTTP \(http.statusCode)\(describeChuanyanError(data))")
+                return false
+            default:
+                Log.error("传言删除失败（\(messageID)）：HTTP \(http.statusCode)\(describeChuanyanError(data))")
+                return false
+            }
+        } catch {
+            Log.error("传言删除失败（\(messageID)）：\(error.localizedDescription)")
+            return false
+        }
+    }
+
     /// Deletes every listed message on the server, oldest request last is irrelevant — the ids
     /// arrive newest-first from the caller. Stops at the first rejection: that usually means
     /// offline or no write permission, and pushing on would just spend the rate-limit budget.
@@ -122,10 +204,14 @@ enum MessageActionService {
         authToken: String?,
         session: URLSession = .shared
     ) async -> Int {
+        // 协议只问一次：逐条再问会把这个 actor 往返乘以消息条数。
+        let flavor = await ServerFlavorProbe.flavor(
+            serverURL: serverURL, token: authToken, session: session
+        )
         var synced = 0
         for target in targets {
             let ok = await deleteOnServer(
-                serverURL: serverURL, topic: topic,
+                flavor: flavor, serverURL: serverURL, topic: topic,
                 sequenceID: target.sequenceID, messageID: target.messageID,
                 authToken: authToken, session: session
             )
@@ -167,14 +253,14 @@ enum MessageActionService {
         authToken: String?,
         session: URLSession = .shared
     ) async -> Bool {
-        guard let targetID = serverTargetID(sequenceID: sequenceID, messageID: messageID) else {
-            return false
-        }
-        let outcome = await markReadChunkOnServer(
-            serverURL: serverURL, topic: topic, ids: [targetID],
+        // 单条就是批量的一元情形：交给 `markReadTargetsOnServer` 按协议分流，
+        // 免得“传言走批量、ntfy 走 /read”这两条路的形状在四处各写一遍。
+        let outcome = await markReadTargetsOnServer(
+            serverURL: serverURL, topic: topic,
+            targets: [(sequenceID: sequenceID, messageID: messageID)],
             authToken: authToken, session: session
         )
-        return outcome == .accepted
+        return outcome.synced > 0 && outcome.stop == .accepted
     }
 
     /// Marks a batch of messages read on the server. One request carries up to
@@ -197,23 +283,45 @@ enum MessageActionService {
         authToken: String?,
         session: URLSession = .shared
     ) async -> (synced: Int, unsent: [String], stop: ReadMarkOutcome) {
+        let flavor = await ServerFlavorProbe.flavor(
+            serverURL: serverURL, token: authToken, session: session
+        )
+
+        // 两种协议认的 id 不同：ntfy 分叉优先 sequence id，传言 v1 只认消息 id。
         var ids: [String] = []
         var seen: Set<String> = []
         for target in targets {
-            guard let id = serverTargetID(sequenceID: target.sequenceID, messageID: target.messageID),
-                  seen.insert(id).inserted else { continue }
+            let id: String?
+            switch flavor {
+            case .chuanyanV1:
+                id = isChuanyanMessageID(target.messageID) ? target.messageID : nil
+            case .ntfy:
+                id = serverTargetID(sequenceID: target.sequenceID, messageID: target.messageID)
+            }
+            guard let id, seen.insert(id).inserted else { continue }
             ids.append(id)
         }
         guard !ids.isEmpty else { return (0, [], .accepted) }
 
+        let chunkSize = flavor == .chuanyanV1 ? chuanyanBatchLimit : Self.sequenceIDsPerRequest
         var synced = 0
         var index = 0
         while index < ids.count {
-            let chunk = Array(ids[index..<min(index + Self.sequenceIDsPerRequest, ids.count)])
-            let outcome = await markReadChunkOnServer(
-                serverURL: serverURL, topic: topic, ids: chunk,
-                authToken: authToken, session: session
-            )
+            let chunk = Array(ids[index..<min(index + chunkSize, ids.count)])
+            let outcome: ReadMarkOutcome
+            switch flavor {
+            case .chuanyanV1:
+                // 传言一次能带 200 个 id 一起标已读，比分块 GET 更省往返。
+                outcome = await chuanyanBatchAction(
+                    serverURL: serverURL, ids: chunk, action: "read",
+                    authToken: authToken, session: session
+                )
+            case .ntfy:
+                outcome = await markReadChunkOnServer(
+                    serverURL: serverURL, topic: topic, ids: chunk,
+                    authToken: authToken, session: session
+                )
+            }
             guard outcome == .accepted else {
                 Log.info("Server mark-all-read for \(topic) stopped after \(synced)/\(ids.count)")
                 return (synced, Array(ids.dropFirst(synced)), outcome)
@@ -253,10 +361,27 @@ enum MessageActionService {
         session: URLSession = .shared
     ) async -> ReadMarkOutcome {
         guard !ids.isEmpty else { return .accepted }
-        return await markReadChunkOnServer(
-            serverURL: serverURL, topic: topic, ids: ids,
-            authToken: authToken, session: session
+        let flavor = await ServerFlavorProbe.flavor(
+            serverURL: serverURL, token: authToken, session: session
         )
+        guard flavor == .chuanyanV1 else {
+            return await markReadChunkOnServer(
+                serverURL: serverURL, topic: topic, ids: ids,
+                authToken: authToken, session: session
+            )
+        }
+
+        var index = 0
+        while index < ids.count {
+            let chunk = Array(ids[index..<min(index + chuanyanBatchLimit, ids.count)])
+            let outcome = await chuanyanBatchAction(
+                serverURL: serverURL, ids: chunk, action: "read",
+                authToken: authToken, session: session
+            )
+            guard outcome == .accepted else { return outcome }
+            index += chunk.count
+        }
+        return .accepted
     }
 
     /// `GET {server}/{topic}/{id1,id2,…}/read` — a single id is the one-element case.
@@ -381,24 +506,33 @@ enum MessageActionService {
         }
     }
 
-    // MARK: - Topic lifecycle (/v1/topics)
+    // MARK: - Topic lifecycle
 
-    /// Topic ids the server currently has cached messages for (`GET /v1/topics`).
-    /// An empty list is legitimate — every message expired or the topic was retired.
+    /// Topic ids the server currently has cached messages for.
+    ///
+    /// 传言 v1 没有 `/v1/topics`：该路径落到 SPA 回退，会拿到 200 HTML，解码失败后
+    /// 界面只会显示「服务器返回了无法解析的主题列表」。所以先问传言的管理 API
+    /// `GET /api/v1/topics`（管理员令牌）；形状不符（老 ntfy 服务器回 404、别的站点
+    /// 回自己的页面）再退回 ntfy 分叉的 `/v1/topics`。空列表是合法的——消息都过期了。
     static func fetchServerTopics(
         serverURL: String,
         authToken: String?,
         session: URLSession = .shared
     ) async throws -> [String] {
+        if let result = await chuanyanTopicNames(
+            serverURL: serverURL, authToken: authToken, session: session
+        ) {
+            return try result.get()
+        }
         let response: ServerTopicsResponse = try await request(
             "GET", "\(serverURL)/v1/topics", authToken: authToken, session: session
         )
         return response.topics
     }
 
-    /// Retires a topic on the server (`DELETE /v1/topics/{topic}`): every cached message and
-    /// attachment of that topic is purged, so it disappears for all devices until something is
-    /// published again. Persisted server-side topic configuration is left alone.
+    /// Retires a topic on the server: every cached message and attachment of that topic is
+    /// purged, so it disappears for all devices until something is published again.
+    /// Persisted server-side topic configuration is left alone.
     /// - Returns: how many cached messages the server removed.
     @discardableResult
     static func retireTopic(
@@ -407,6 +541,13 @@ enum MessageActionService {
         authToken: String?,
         session: URLSession = .shared
     ) async throws -> Int {
+        if let result = await chuanyanRetireTopic(
+            serverURL: serverURL, topic: topic, authToken: authToken, session: session
+        ) {
+            let deleted = try result.get()
+            Log.info("Retired server topic \(serverURL)/\(topic): \(deleted) message(s) purged")
+            return deleted
+        }
         let escaped = topic.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? topic
         let response: TopicRetireResponse = try await request(
             "DELETE", "\(serverURL)/v1/topics/\(escaped)", authToken: authToken, session: session
@@ -425,6 +566,201 @@ enum MessageActionService {
         private enum CodingKeys: String, CodingKey {
             case deletedMessages = "deleted_messages"
         }
+    }
+
+    // MARK: - 传言 v1 管理 API
+
+    /// 一条消息在这台服务器上做动作时该用的 id。
+    ///
+    /// 传言 v1 的 `/api/v1/messages/{id}` 只认消息 id（`model.ValidMessageID`：
+    /// `[A-Za-z0-9]{1,64}`）；ntfy 分叉优先用发布方的 sequence id。重连排空时
+    /// `pending_read` 里存的就是这个 id，所以入队前必须先问清协议。
+    /// - Returns: nil 表示这条消息没有该协议能接受的 id，调用方应跳过它。
+    static func actionTargetID(
+        serverURL: String,
+        sequenceID: String?,
+        messageID: String,
+        authToken: String?,
+        session: URLSession = .shared
+    ) async -> String? {
+        let flavor = await ServerFlavorProbe.flavor(
+            serverURL: serverURL, token: authToken, session: session
+        )
+        switch flavor {
+        case .chuanyanV1:
+            return isChuanyanMessageID(messageID) ? messageID : nil
+        case .ntfy:
+            return serverTargetID(sequenceID: sequenceID, messageID: messageID)
+        }
+    }
+
+    /// 传言的消息 id 比 ntfy 的 sequence id 更严：不允许 `-` `_`。
+    static func isChuanyanMessageID(_ id: String) -> Bool {
+        guard !id.isEmpty, id.utf8.count <= 64 else { return false }
+        return id.utf8.allSatisfy { byte in
+            switch byte {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"),
+                 UInt8(ascii: "A")...UInt8(ascii: "Z"),
+                 UInt8(ascii: "a")...UInt8(ascii: "z"):
+                return true
+            default:
+                return false
+            }
+        }
+    }
+
+    /// `POST /api/v1/messages/batch`：一次给最多 200 个 id 施加同一个动作。
+    ///
+    /// 服务端的部分失败（id 不合法、消息已不存在）仍回 200 与 `{updated, failed}`，
+    /// 所以只有接线与权限问题能在这里被判成失败：401/403 是 `.rejected`，
+    /// 其余非 2xx 与网络错误是 `.failed`。
+    private static func chuanyanBatchAction(
+        serverURL: String,
+        ids: [String],
+        action: String,
+        authToken: String?,
+        session: URLSession
+    ) async -> ReadMarkOutcome {
+        guard let url = chuanyanURL(serverURL, path: "/api/v1/messages/batch") else {
+            Log.error("传言批量动作：服务器地址无效（\(serverURL)）")
+            return .failed
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let authToken {
+            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+        let body: [String: Any] = ["ids": ids, "action": action]
+        guard let encoded = try? JSONSerialization.data(withJSONObject: body) else {
+            return .failed
+        }
+        request.httpBody = encoded
+
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                Log.error("传言批量动作失败（\(action)，\(ids.count) 条）：没有 HTTP 响应")
+                return .failed
+            }
+            switch http.statusCode {
+            case 200...299:
+                Log.info("传言批量动作成功：\(action) \(ids.count) 条")
+                return .accepted
+            case 401, 403:
+                Log.error("传言批量动作被拒（\(action)）：HTTP \(http.statusCode)\(describeChuanyanError(data))")
+                return .rejected(status: http.statusCode)
+            default:
+                Log.error("传言批量动作失败（\(action)）：HTTP \(http.statusCode)\(describeChuanyanError(data))")
+                return .failed
+            }
+        } catch {
+            Log.error("传言批量动作失败（\(action)）：\(error.localizedDescription)")
+            return .failed
+        }
+    }
+
+    /// 把传闻错误信封里的 `error.message` 拼在日志后面，方便分辨“没权限”与“id 不合法”。
+    private static func describeChuanyanError(_ data: Data) -> String {
+        guard let envelope = jsonObject(data),
+              let error = envelope["error"] as? [String: Any],
+              let message = error["message"] as? String, !message.isEmpty else {
+            return ""
+        }
+        return "（\(message)）"
+    }
+
+    /// `GET /api/v1/topics`；nil 表示该地址不是传言服务器，调用方应退回 ntfy 路径。
+    /// 令牌被拒（401/403）且带传言错误信封时如实报错，不再退回去拿一份 HTML 当主题列表。
+    private static func chuanyanTopicNames(
+        serverURL: String,
+        authToken: String?,
+        session: URLSession
+    ) async -> Result<[String], TopicActionError>? {
+        guard let url = chuanyanURL(serverURL, path: "/api/v1/topics") else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let authToken {
+            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse else {
+            return nil
+        }
+        if (200...299).contains(http.statusCode) {
+            guard let envelope = jsonObject(data),
+                  let payload = envelope["data"] as? [String: Any],
+                  let topics = payload["topics"] as? [[String: Any]] else {
+                return nil
+            }
+            return .success(topics.compactMap { $0["name"] as? String })
+        }
+        if http.statusCode == 401 || http.statusCode == 403, isChuanyanError(data) {
+            return .failure(.httpStatus(http.statusCode))
+        }
+        return nil
+    }
+
+    /// `DELETE /api/v1/topics/{topic}`；nil 表示该地址不是传言服务器。
+    private static func chuanyanRetireTopic(
+        serverURL: String,
+        topic: String,
+        authToken: String?,
+        session: URLSession
+    ) async -> Result<Int, TopicActionError>? {
+        let escaped = topic.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? topic
+        guard let url = chuanyanURL(serverURL, path: "/api/v1/topics/\(escaped)") else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let authToken {
+            request.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse else {
+            return nil
+        }
+        if (200...299).contains(http.statusCode) {
+            guard let envelope = jsonObject(data),
+                  let payload = envelope["data"] as? [String: Any] else {
+                return nil
+            }
+            return .success(payload["messages"] as? Int ?? 0)
+        }
+        if http.statusCode == 404, isChuanyanError(data) {
+            return .success(0)  // 主题已经不在了，等价于"清空完成"
+        }
+        if http.statusCode == 401 || http.statusCode == 403, isChuanyanError(data) {
+            return .failure(.httpStatus(http.statusCode))
+        }
+        return nil
+    }
+
+    private static func chuanyanURL(_ serverURL: String, path: String) -> URL? {
+        let base = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard base.hasPrefix("http") else { return nil }
+        return URL(string: base + path)
+    }
+
+    private static func jsonObject(_ data: Data) -> [String: Any]? {
+        try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    /// 传言 `writeError` 的 `{"error":{"code":…,"message":…}}` 信封。
+    private static func isChuanyanError(_ data: Data) -> Bool {
+        guard let envelope = jsonObject(data),
+              let error = envelope["error"] as? [String: Any],
+              let code = error["code"] as? String,
+              let message = error["message"] as? String, !message.isEmpty else {
+            return false
+        }
+        return ["unauthorized", "forbidden", "not_found", "internal_error",
+                "invalid_request", "not_supported"].contains(code)
     }
 
     /// Performs a topic-lifecycle request and decodes the JSON body. A non-JSON answer or any

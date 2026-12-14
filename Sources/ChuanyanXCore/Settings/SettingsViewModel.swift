@@ -118,8 +118,14 @@ final class SettingsViewModel {
 
     enum ServerTestState: Equatable {
         case testing
-        case reachable(version: String?)
+        /// 地址确认是传言服务器，且令牌被接受。
+        case verified(identity: String, isAdmin: Bool)
+        /// 地址确认是传言服务器，但令牌没有投递权限（只有 subscribe）。
+        case readOnlyToken
+        /// 地址确认是传言服务器，但还没填令牌。
+        case missingToken
         case tokenRejected
+        case notChuanyan(reason: String)
         case failed(reason: String)
     }
 
@@ -132,32 +138,47 @@ final class SettingsViewModel {
     var serverTestStates: [UUID: ServerTestState] = [:]
     var topicTestStates: [UUID: TopicTestState] = [:]
 
+    /// 「获取主题…」弹窗的拉取状态：服务器能列出主题时，设置里不必手抄主题 id。
+    enum TopicFetchState: Equatable {
+        case loading
+        case loaded([TopicDisplayNameSync.TopicName])
+        case failed(reason: String)
+    }
+
+    var topicFetchStates: [UUID: TopicFetchState] = [:]
+
     /// Test seam: session used by the connectivity probes.
     var probeSession: URLSession = .shared
 
+    /// 「测试连接」：地址与令牌都要通过才报正常。传言没有免鉴权的自述端点，
+    /// 旧实现用 `GET /json` 探活，SPA 回退对任何路径都回 200 HTML，于是
+    /// 任何站点都"能连上"；现在改为 `GET /api/v1/auth/me`，按其响应形状
+    /// 同时判定"是不是传言"和"令牌是否被接受"。
     func testConnection(for server: EditableServer) {
         guard serverTestStates[server.id] != .testing else { return }
         serverTestStates[server.id] = .testing
         let url = server.url
         let token = server.token.trimmingCharacters(in: .whitespacesAndNewlines)
-        let topic = server.topics.first?.name.trimmingCharacters(in: .whitespacesAndNewlines)
         Task { [weak self] in
             guard let self else { return }
-            let outcome = await ConnectivityTest.testConnection(
+            let outcome = await ConnectivityTest.checkServer(
                 serverURL: url,
                 token: token.isEmpty ? nil : token,
-                topic: topic?.isEmpty == false ? topic : nil,
                 session: self.probeSession
             )
             switch outcome {
-            case .serverReachable(let version):
-                self.serverTestStates[server.id] = .reachable(version: version)
+            case .verified(let identity):
+                self.serverTestStates[server.id] = identity.canPublish
+                    ? .verified(identity: identity.name, isAdmin: identity.isAdmin)
+                    : .readOnlyToken
+            case .missingToken:
+                self.serverTestStates[server.id] = .missingToken
             case .tokenRejected:
                 self.serverTestStates[server.id] = .tokenRejected
+            case .notChuanyan(let reason):
+                self.serverTestStates[server.id] = .notChuanyan(reason: reason)
             case .unreachable(let reason):
                 self.serverTestStates[server.id] = .failed(reason: reason)
-            default:
-                self.serverTestStates[server.id] = .failed(reason: L("意外的探测结果"))
             }
         }
     }
@@ -179,14 +200,60 @@ final class SettingsViewModel {
             switch outcome {
             case .published:
                 self.topicTestStates[topic.id] = .success
-            case .writeRejected(let status):
+            case .rejected(let status, let detail):
                 let hint = (status == 401 || status == 403) ? L("（无写入权限或令牌错误）") : ""
-                self.topicTestStates[topic.id] = .failed(reason: LF("HTTP %1$d%2$@", status, hint))
+                let reason = detail.map { LF("HTTP %1$d%2$@：%3$@", status, hint, $0) }
+                    ?? LF("HTTP %1$d%2$@", status, hint)
+                self.topicTestStates[topic.id] = .failed(reason: reason)
             case .unreachable(let reason):
                 self.topicTestStates[topic.id] = .failed(reason: reason)
-            default:
-                self.topicTestStates[topic.id] = .failed(reason: L("意外的发送结果"))
             }
+        }
+    }
+
+    /// 「获取主题…」：按当前填写的地址与令牌读服务器主题列表。令牌缺失或权限不足时
+    /// 只把原因写进弹窗，不改动任何配置——设置里仍然可以手填主题 id。
+    func fetchTopics(for server: EditableServer) {
+        guard topicFetchStates[server.id] != .loading else { return }
+        let url = server.url
+        let token = server.token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else {
+            topicFetchStates[server.id] = .failed(reason: L("先填写令牌：读取主题列表需要管理员令牌"))
+            return
+        }
+        topicFetchStates[server.id] = .loading
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await TopicDisplayNameSync.fetchTopics(
+                serverURL: url, token: token, session: self.probeSession)
+            switch result {
+            case .success(let topics):
+                self.topicFetchStates[server.id] = .loaded(topics)
+            case .failure(.unauthorized):
+                self.topicFetchStates[server.id] = .failed(
+                    reason: L("令牌需要管理员权限，无法读取主题列表；也可以直接手填主题 id"))
+            case .failure(.unreachable):
+                self.topicFetchStates[server.id] = .failed(reason: L("无法连接服务器"))
+            case .failure(.failed(let status)):
+                self.topicFetchStates[server.id] = .failed(reason: LF("服务器返回 HTTP %d", status))
+            case .failure(.synced):
+                self.topicFetchStates[server.id] = .failed(reason: L("意外的读取结果"))
+            }
+        }
+    }
+
+    /// 把弹窗里勾中的主题加入订阅。显示名沿用服务器上的值，同时写进基线，
+    /// 这样保存时不会把刚拉到的名字再 PATCH 回服务器。
+    func addTopics(named names: Set<String>, to serverID: UUID) {
+        guard let index = servers.firstIndex(where: { $0.id == serverID }),
+              case .loaded(let fetched)? = topicFetchStates[serverID] else { return }
+        let existing = Set(servers[index].topics.map(\.name))
+        for topic in fetched where names.contains(topic.name) && !existing.contains(topic.name) {
+            servers[index].topics.append(
+                EditableTopic(name: topic.name, displayName: topic.displayName))
+            let key = Self.baselineKey(
+                serverURL: servers[index].url, topicName: topic.name)
+            displayNameBaseline[key] = topic.displayName
         }
     }
 
@@ -296,6 +363,10 @@ final class SettingsViewModel {
         for server in servers {
             if server.url.trimmingCharacters(in: .whitespaces).isEmpty {
                 saveError = L("服务器地址不能为空")
+                return
+            }
+            if server.topics.isEmpty {
+                saveError = LF("%@ 还没有主题：点「获取主题…」从服务器勾选，或手动添加", server.url)
                 return
             }
             for topic in server.topics {
@@ -459,10 +530,9 @@ final class SettingsViewModel {
     // MARK: - Server CRUD
 
     func addServer() {
-        let server = EditableServer(
-            url: "https://",
-            topics: [EditableTopic(name: "")]
-        )
+        // 不预置空主题行：先填地址与令牌，再用「获取主题…」从服务器列表勾选，
+        // 免得用户被迫手抄一个自己也不一定记得的主题 id。
+        let server = EditableServer(url: "https://")
         servers.append(server)
     }
 

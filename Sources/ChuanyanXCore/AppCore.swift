@@ -98,7 +98,9 @@ public final class ChuanyanX {
     /// Typed store-change channel (audit B3).
     private let changeBus = HistoryChangeBus.shared
 
-    private var clientBySpec: [ClientSpec: NtfyClient] = [:]
+    /// 传输层按服务器的实际协议创建：传言 v1 走中枢 SSE，ntfy 兼容服务器走 NDJSON。
+    /// 两者上报的事件形状相同，下游完全不区分。
+    private var clientBySpec: [ClientSpec: any ServerClient] = [:]
     private var eventTaskBySpec: [ClientSpec: Task<Void, Never>] = [:]
     private var connectedSpecs: Set<ClientSpec> = []  // audit 2.6: per-connection state
     private var notificationManager: NotificationManager?
@@ -344,6 +346,11 @@ public final class ChuanyanX {
 
         // Reconcile connections with the new config
         startService()
+
+        // 历史窗口有自己的侧边栏（服务器 → 主题），只在打开、选中和消息变化时重建。
+        // 用户在窗口已经打开的情况下保存了设置时，不重建就会看着一份空列表——
+        // 看起来像"保存没生效"。
+        cachedHistoryViewModel?.refreshSidebar()
     }
 
     private func surfaceConfigWarning() {
@@ -457,12 +464,27 @@ public final class ChuanyanX {
 
         for spec in desired.subtracting(existing) {
             Log.info("Creating client for \(spec.serverURL) (fetch_missed: \(spec.fetchMissed), topics: \(spec.topics.joined(separator: ", ")))...")
-            let client = NtfyClient(
-                serverURL: spec.serverURL,
-                topics: spec.topics,
-                authToken: spec.authToken,
-                fetchMissed: spec.fetchMissed
+            let flavor = await ServerFlavorProbe.flavor(
+                serverURL: spec.serverURL, token: spec.authToken
             )
+            let client: any ServerClient
+            switch flavor {
+            case .chuanyanV1:
+                Log.info("  - \(spec.serverURL) 使用传言 v1 中枢订阅（/api/v1/hub）")
+                client = ChuanyanHubClient(
+                    serverURL: spec.serverURL,
+                    topics: spec.topics,
+                    authToken: spec.authToken,
+                    fetchMissed: spec.fetchMissed
+                )
+            case .ntfy:
+                client = NtfyClient(
+                    serverURL: spec.serverURL,
+                    topics: spec.topics,
+                    authToken: spec.authToken,
+                    fetchMissed: spec.fetchMissed
+                )
+            }
             clientBySpec[spec] = client
             startEventConsumer(for: client, spec: spec)
             await client.connect()
@@ -470,7 +492,7 @@ public final class ChuanyanX {
     }
 
     /// Bridges one client actor's event stream into the main-actor handlers.
-    private func startEventConsumer(for client: NtfyClient, spec: ClientSpec) {
+    private func startEventConsumer(for client: any ServerClient, spec: ClientSpec) {
         eventTaskBySpec[spec] = Task { [weak self] in
             for await event in client.events {
                 guard let self else { return }

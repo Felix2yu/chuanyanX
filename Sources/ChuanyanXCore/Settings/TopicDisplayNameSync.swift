@@ -6,9 +6,11 @@ import Foundation
 enum TopicDisplayNameSync {
 
     /// 单个主题的显示名：id 与可本地化的名字。
-    struct TopicName: Equatable {
+    struct TopicName: Equatable, Identifiable {
         let name: String
         let displayName: String?
+
+        var id: String { name }
     }
 
     enum SyncResult: Error, Equatable {
@@ -23,13 +25,13 @@ enum TopicDisplayNameSync {
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
-    /// `GET /api/v1/topics` 拉取全部主题的显示名（需要管理员令牌）。
-    /// 返回 `[主题 id: 显示名]`；显示名为空的主题不进字典，表示回退到 id。
-    static func fetchDisplayNames(
+    /// `GET /api/v1/topics` 拉取全部主题（需要管理员令牌），供设置页「获取主题」勾选订阅。
+    /// 没有显示名的主题照常返回，`displayName` 为 nil 表示回退到 id。
+    static func fetchTopics(
         serverURL: String,
         token: String,
         session: URLSession = .shared
-    ) async -> Result<[String: String], SyncResult> {
+    ) async -> Result<[TopicName], SyncResult> {
         let base = baseURL(serverURL)
         guard base.hasPrefix("http"), URL(string: "\(base)/api/v1/topics") != nil else {
             return .failure(.unreachable)
@@ -53,14 +55,34 @@ enum TopicDisplayNameSync {
               let topics = payload["topics"] as? [[String: Any]] else {
             return .failure(.failed(status: http.statusCode))
         }
-        var names: [String: String] = [:]
+        var found: [TopicName] = []
         for topic in topics {
             guard let name = topic["name"] as? String else { continue }
             let raw = (topic["display_name"] as? String)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !raw.isEmpty { names[name] = raw }
+            found.append(TopicName(name: name, displayName: raw.isEmpty ? nil : raw))
         }
-        return .success(names)
+        return .success(found)
+    }
+
+    /// `GET /api/v1/topics` 拉取全部主题的显示名（需要管理员令牌）。
+    /// 返回 `[主题 id: 显示名]`；显示名为空的主题不进字典，表示回退到 id。
+    static func fetchDisplayNames(
+        serverURL: String,
+        token: String,
+        session: URLSession = .shared
+    ) async -> Result<[String: String], SyncResult> {
+        switch await fetchTopics(serverURL: serverURL, token: token, session: session) {
+        case .success(let topics):
+            var names: [String: String] = [:]
+            for topic in topics {
+                guard let displayName = topic.displayName, !displayName.isEmpty else { continue }
+                names[topic.name] = displayName
+            }
+            return .success(names)
+        case .failure(let reason):
+            return .failure(reason)
+        }
     }
 
     /// `PATCH /api/v1/topics/{name}` 写回单个主题的显示名（需要管理员令牌）。

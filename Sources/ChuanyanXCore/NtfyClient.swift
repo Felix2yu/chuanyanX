@@ -15,9 +15,12 @@ struct NtfyMessage: Codable {
     let attachment: NtfyAttachment?
     let contentType: String?  // "text/markdown" when markdown is enabled
     let sequenceId: String?   // fork extension: stable id for update/delete/clear operations
+    /// 传言 v1 的内部自增序号：中枢订阅的续传游标（`/api/v1/hub/...` 的 `since`/`after`）。
+    /// ntfy 服务器不返回它，因此可选。
+    var seq: Int64? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, time, event, topic, message, title, priority, tags, click, actions, attachment
+        case id, time, event, topic, message, title, priority, tags, click, actions, attachment, seq
         case contentType = "content_type"
         case sequenceId = "sequence_id"
     }
