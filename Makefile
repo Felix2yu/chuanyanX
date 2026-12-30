@@ -10,7 +10,7 @@ SWIFT_BUILD_FLAGS ?=
 SWIFT_RUN_FLAGS ?=
 SWIFT_TEST_FLAGS ?=
 
-.PHONY: help build clean run test open-xcode open-vscode
+.PHONY: help build dev test lint lint-strict fmt clean run open-xcode open-vscode
 
 help:
 	@echo "Makefile targets:"
@@ -30,6 +30,18 @@ build:
 clean:
 	@echo "Cleaning..."
 	@$(SWIFT) package clean
+
+# 跨仓库七目标补齐（契约见 Felix2yu/.github/docs/makefile.md）
+# 本仓为 macOS Swift 客户端、无 Dockerfile，docker 目标豁免（见仓库登记 NO_DOCKER）。
+dev: run
+
+lint: build
+
+lint-strict: lint
+	xcrun swift-format lint -r --strict Sources Tests
+
+fmt:
+	xcrun swift-format format -i -r Sources Tests
 
 # Run the executable via SwiftPM
 run:

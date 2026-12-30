@@ -1,0 +1,46 @@
+# Swift 客户端依赖更新配置 —— 契约见 Felix2yu/.github/docs/dependabot.md
+version: 2
+updates:
+  # ── Swift Package（Yams、GRDB.swift）────────────────────────────────
+  - package-ecosystem: "swift"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "00:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "build"
+      prefix-development: "chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+    groups:
+      swift-minor-patch:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+      swift-major:
+        patterns: ["*"]
+        update-types: ["major"]
+
+  # ── GitHub Actions ──────────────────────────────────────────────────
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "00:00"
+      timezone: "Asia/Shanghai"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+    labels:
+      - "dependencies"
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+      actions-major:
+        patterns: ["*"]
+        update-types: ["major"]
